@@ -33,6 +33,12 @@ GELIPhysicsList::GELIPhysicsList() :
   G4VUserPhysicsList() {
     auto cc = CentralConfig::GetInstance();
     enableAlphaStraggling = cc->Get<bool>("EnableAlphaStraggling");
+    // "default": G4ionIonisation default models; "ICRU73": ICRU73 stopping powers for the ions heavier
+    // than He (G4IonParametrisedLossModel), with the gas built as G4_CARBON_DIOXIDE (MaterialBuilder)
+    ionStoppingModel = cc->GetOr<std::string>("IonStoppingModel", "default");
+    if(ionStoppingModel!="default" && ionStoppingModel!="ICRU73"){
+        throw std::runtime_error("GeantSim: unknown IonStoppingModel "+ionStoppingModel+" (default, ICRU73)");
+    }
     defaultCutValue = 0* millimeter;
     cutForGamma = defaultCutValue;
     cutForElectron = defaultCutValue;
@@ -154,6 +160,7 @@ void GELIPhysicsList::ConstructEM() {
 
             auto ionIoni = new G4ionIonisation();
             ionIoni->SetStepFunction(0.000001, 50 * um);
+            if(ionStoppingModel=="ICRU73") ionIoni->SetEmModel(new G4IonParametrisedLossModel());
             pmanager->AddProcess(ionIoni,     -1, 2,2);
             ph->RegisterProcess(ionIoni, particle);
 

@@ -10,6 +10,7 @@
 #include "G4VUserPhysicsList.hh"
 #include "G4EmStandardPhysics_option4.hh"
 #include "globals.hh"
+#include <string>
 
 class G4GammaConversion;
 
@@ -43,6 +44,7 @@ private:
     G4double cutForPositron;
     G4double cutForProton;
     bool enableAlphaStraggling{false};
+    std::string ionStoppingModel{"default"};
 
 protected:
     // these methods Construct particles

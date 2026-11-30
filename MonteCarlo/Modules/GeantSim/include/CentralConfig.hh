@@ -43,6 +43,15 @@ public:
 	return ConfigManager::getScalar<T>(topNode, fieldName);
     }
 
+    /// value of an optional field: defaultValue when the field is absent
+    template<typename T>
+    T GetOr(const std::string & fieldName, const T & defaultValue) {
+        if (!initialized)
+            throw std::runtime_error("CentralConfig is not initialized, call SetTopNode() first!");
+        if (!topNode.get_child_optional(fieldName)) return defaultValue;
+        return Get<T>(fieldName);
+    }
+
     boost::property_tree::ptree GetNode(const std::string& nodeName){
         return topNode.get_child(nodeName);
     }

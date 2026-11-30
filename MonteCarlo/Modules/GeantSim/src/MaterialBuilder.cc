@@ -110,6 +110,28 @@ void MaterialBuilder::BuildMaterials() {
     mixture->AddMaterial(CO2, CO2_partial_density / mixture_density);
     materials["mixture"] = mixture;
 
+    // IonStoppingModel "ICRU73": pure CO2 as a material named G4_CARBON_DIOXIDE, so that the
+    // stopping-power tables for CO2 are found (they are looked up by the material name): ICRU73 for
+    // the 12C ions (G4IonParametrisedLossModel, GELIPhysicsList) and ASTAR (ICRU49 data measured for
+    // CO2) for the alphas (G4BraggIonModel). The "mixture" above is a custom material: Bragg
+    // additivity of the elemental stopping powers.
+    const auto ionStoppingModel = config->GetOr<std::string>("IonStoppingModel", "default");
+    if(ionStoppingModel=="ICRU73"){
+        if(p_he>0){
+            G4cout << "MaterialBuilder: IonStoppingModel ICRU73 needs pure CO2, the He partial pressure is "
+                   << p_he << " bar: the gas stays the He + CO2 mixture" << G4endl;
+        } else {
+            auto CO2_nist = new G4Material("G4_CARBON_DIOXIDE", CO2_partial_density, 2,
+                                           kStateGas, gas_temperature_K * kelvin, p_co2 * bar);
+            CO2_nist->AddElement(C, 1);
+            CO2_nist->AddElement(O, 2);
+            CO2_nist->SetChemicalFormula("CO_2");
+            materials["mixture"] = CO2_nist;
+            G4cout << "MaterialBuilder: IonStoppingModel ICRU73: gas G4_CARBON_DIOXIDE, density "
+                   << CO2_partial_density / (mg / cm3) << " mg/cm3" << G4endl;
+        }
+    }
+
     // Vacuum
     density = 1.e-5 * g / cm3;
     pressure = 2.e-2 * bar;
