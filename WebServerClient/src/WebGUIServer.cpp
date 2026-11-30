@@ -1,10 +1,13 @@
 #include <cctype>
 #include <stdexcept>
 #include <chrono>
+#include <ctime>
 #include <filesystem>
+#include <iomanip>
 #include <iostream>
 #include <mutex>
 #include <set>
+#include <sstream>
 #include <thread>
 #include <unistd.h>
 
@@ -26,6 +29,7 @@ struct WebGUIServer::Impl {
   WebGUIController & controller;
   fs::path docRoot, resources;
   std::string token;
+  std::time_t tokenExpiry{0}; ///< 0: the token does not expire
   std::string prefix; ///< URL path prefix: "" or e.g. "/tpcgui" (no trailing slash)
   crow::SimpleApp app;
 
@@ -35,6 +39,7 @@ struct WebGUIServer::Impl {
 
   void setupRoutes();
   bool hasTokenParameter(const crow::request & req) const;
+  bool isTokenExpired() const { return tokenExpiry && std::time(nullptr)>=tokenExpiry; }
   /// cookie path: the URL prefix (web.urlPrefix, or X-Forwarded-Prefix set by a reverse proxy), else /
   std::string cookiePath(const crow::request & req) const;
   /// "" or "/a/b": leading slash, no trailing slash; throws for characters not allowed in a path
@@ -57,6 +62,23 @@ WebGUIServer::WebGUIServer(WebGUIController & aController, const std::string & d
 WebGUIServer::~WebGUIServer() = default;
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
+void WebGUIServer::setAccessTokenExpiry(const std::string & localTime){
+
+  if(localTime.empty()){ myImpl->tokenExpiry = 0; return; }
+  std::string aText = localTime;
+  if(aText.size()>10 && aText[10]==' ') aText[10] = 'T';
+  if(aText.size()==10) aText += "T00:00";
+  std::tm aTime{};
+  std::istringstream aStream(aText);
+  aStream>>std::get_time(&aTime, "%Y-%m-%dT%H:%M");
+  if(aStream.fail() || aStream.peek()!=std::char_traits<char>::eof()){
+    throw std::invalid_argument("web.accessTokenValidUntil: expected YYYY-MM-DDTHH:MM (local time), got "+localTime);
+  }
+  aTime.tm_isdst = -1; // local time, DST from the date
+  myImpl->tokenExpiry = std::mktime(&aTime);
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
 void WebGUIServer::run(const std::string & address, int port){
 
   if(!fs::is_regular_file(myImpl->docRoot/"index.html")){
@@ -74,6 +96,12 @@ void WebGUIServer::run(const std::string & address, int port){
   std::cout<<"tpcWebGUI: open "<<url<<" in a web browser."<<std::endl;
   if(myImpl->token.size()){
     std::cout<<"tpcWebGUI: the URL contains the access token: share it only with people allowed to use the GUI."<<std::endl;
+    if(myImpl->tokenExpiry){
+      char aText[64];
+      std::strftime(aText, sizeof(aText), "%Y-%m-%d %H:%M %Z", std::localtime(&myImpl->tokenExpiry));
+      std::cout<<"tpcWebGUI: the access token is valid until "<<aText
+               <<(myImpl->isTokenExpired() ? " (ALREADY EXPIRED)" : "")<<"."<<std::endl;
+    }
   }
   myImpl->app.bindaddr(address).port(port).concurrency(4).loglevel(crow::LogLevel::Warning).run();
 }
@@ -131,7 +159,9 @@ bool WebGUIServer::Impl::hasTokenParameter(const crow::request & req) const {
 /////////////////////////////////////////////////////////
 bool WebGUIServer::Impl::isAuthorized(const crow::request & req) const {
 
-  if(token.empty() || hasTokenParameter(req)) return true;
+  if(token.empty()) return true;
+  if(isTokenExpired()) return false;
+  if(hasTokenParameter(req)) return true;
   const std::string & cookies = req.get_header_value("Cookie");
   const std::string name = "tpcwebgui_token=";
   for(size_t pos = cookies.find(name); pos!=std::string::npos; pos = cookies.find(name, pos+1)){
@@ -160,7 +190,8 @@ crow::response WebGUIServer::Impl::serveFile(const fs::path & dir, const std::st
 /////////////////////////////////////////////////////////
 void WebGUIServer::Impl::setupRoutes(){
 
-  const auto denied = [](){
+  const auto denied = [this](){
+    if(isTokenExpired()) return crow::response(401, "Access token expired: ask for a new tpcWebGUI URL.");
     return crow::response(401, "Access token required: open the URL printed by tpcWebGUI at start-up.");
   };
 
@@ -174,7 +205,8 @@ void WebGUIServer::Impl::setupRoutes(){
     crow::response aResponse = serveFile(docRoot, "index.html");
     if(token.size() && hasTokenParameter(req)){
       // the browser sends the token with all further requests, including the WebSocket
-      aResponse.add_header("Set-Cookie", "tpcwebgui_token="+token+"; Path="+cookiePath(req)+"; HttpOnly; SameSite=Strict");
+      std::string maxAge = tokenExpiry ? "; Max-Age="+std::to_string(tokenExpiry-std::time(nullptr)) : "";
+      aResponse.add_header("Set-Cookie", "tpcwebgui_token="+token+"; Path="+cookiePath(req)+maxAge+"; HttpOnly; SameSite=Strict");
     }
     aResponse.add_header("Cache-Control", "no-store");
     return aResponse;

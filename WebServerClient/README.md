@@ -24,6 +24,9 @@ tpcWebGUI: open http://hepzc62:8080/?token=8d799db55a8afff2b638bd2a7ab63d38 in a
   cookie, and the token is removed from the address bar after the page loads.
 * Requests without the token (pages, API, WebSocket) get HTTP 401.
 * A new random token is generated at each start; set `--web.accessToken <token>` to keep a fixed one.
+* `--web.accessTokenValidUntil 2026-12-14T18:00` (local time) limits the token: after that time
+  every request gets HTTP 401 and the browser cookie expires. With a fixed token this gives a link
+  valid for a given period that survives server restarts (e.g. a token from `openssl rand -hex 16`).
 * Traffic is plain HTTP: on an untrusted network the token can be sniffed. There, run with
   `--web.bindAddress 127.0.0.1` (no token) and use an ssh tunnel instead:
   `ssh -L 8080:localhost:8080 user@analysis-machine`, then open http://localhost:8080/.
@@ -36,6 +39,7 @@ tpcWebGUI: open http://hepzc62:8080/?token=8d799db55a8afff2b638bd2a7ab63d38 in a
 | `web.port` | 8080 | TCP port |
 | `web.bindAddress` | 0.0.0.0 | listening address; `0.0.0.0`: all interfaces (remote access); `127.0.0.1`: this machine only, no token |
 | `web.accessToken` | (empty) | token required from browsers; empty: random token generated when remote access is on |
+| `web.accessTokenValidUntil` | (empty) | expiry of the token, local time `YYYY-MM-DDTHH:MM`; empty: no expiry |
 | `web.documentRoot` | (empty) | directory with the client files; empty: `<install prefix>/web` |
 | `web.dataSetDirs` | (empty) | directories (comma separated) with the data-set JSON files (event lists, runs) of the Open dialog |
 | `web.grawDataDirs` | (empty) | data directories (comma separated) scanned for the other GRAW runs of the Open dialog; empty: `input.eventListDataPath`, or the directory above the input files |

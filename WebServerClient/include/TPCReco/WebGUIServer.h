@@ -21,7 +21,8 @@ class WebGUIController;
 ///
 /// Access control: when an access token is set, every request needs it, either as the
 /// "token" URL parameter (the first page load: http://host:port/?token=...) or as the
-/// cookie set by the server on that first load.
+/// cookie set by the server on that first load. With an expiry time (setAccessTokenExpiry)
+/// the token, and the cookie, stop working at that time.
 ///
 /// All controller calls are serialised with a mutex.
 class WebGUIServer {
@@ -35,6 +36,10 @@ public:
                const std::string & urlPrefix="");
 
   ~WebGUIServer();
+
+  /// Expiry of the access token, local time "YYYY-MM-DDTHH:MM" (or "YYYY-MM-DD HH:MM", or
+  /// "YYYY-MM-DD" = 00:00); empty: no expiry. Throws std::invalid_argument for other formats.
+  void setAccessTokenExpiry(const std::string & localTime);
 
   /// Runs the server; returns when a browser sends the "exit" command (Exit button) or on
   /// SIGINT/SIGTERM (Ctrl+C on the command line).

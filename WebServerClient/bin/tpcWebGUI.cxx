@@ -54,6 +54,7 @@ int main(int argc, char** argv) {
   WebGUIController controller(config);
   WebGUIServer server(controller, documentRoot, config.get<std::string>("input.resourcesPath", ""),
                       accessToken, config.get<std::string>("web.urlPrefix", ""));
+  if(accessToken.size()) server.setAccessTokenExpiry(config.get<std::string>("web.accessTokenValidUntil", ""));
 
   DirectoryWatch directoryWatch;
   if(controller.isOnline()){
