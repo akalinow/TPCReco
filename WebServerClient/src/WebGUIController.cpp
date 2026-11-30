@@ -903,8 +903,9 @@ std::string WebGUIController::execute(const crow::json::rvalue & command){
     myEventSource->getTrackBuilder()->getSegment2DCollectionFromGUI(segmentsXY);
     isTrackBuilderManual = true; // the automatic reconstruction is replaced (made again when RECO mode is left)
     isClickedThreeProng = myRecoTool->getMode()==ManualRecoTool::Mode::ThreeProng;
-    // the clicked track fitted to the hits (vertex, directions, lengths), both modes
-    myEventSource->getTrackBuilder()->fitClickedTrackToHits();
+    // the clicked track fitted to the hits (vertex, directions, lengths), both modes;
+    // 2-prong: alpha and carbon back-to-back, as in the automatic reconstruction
+    myEventSource->getTrackBuilder()->fitClickedTrackToHits(!isClickedThreeProng && isTwoProngBackToBack);
     myClickedTrack = std::make_shared<Track3D>(makeClickedTrack(myEventSource->getTrackBuilder()->getTrack3D(0),
                                                                 myRecoTool->getMode()));
     // 3-prong: dE/dx fit of the longest segment, as in the automatic reconstruction (for the plot)

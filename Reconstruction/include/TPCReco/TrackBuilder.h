@@ -104,7 +104,10 @@ public:
   /// directions (each hit counts for its nearest segment, truncated quadratic distance in the
   /// U/V/W projections), then the segment lengths from the charge along the fitted directions.
   /// The track is kept when the fit fails or does not improve it. Returns true when updated.
-  bool fitClickedTrackToHits();
+  /// backToBack (2 segments only): one common direction, the two segments opposite to each other
+  /// from the vertex, as in the automatic reconstruction; the start is the line through the two
+  /// clicked ends with the clicked vertex projected on it, kept when the fit does not improve it.
+  bool fitClickedTrackToHits(bool backToBack=false);
 
 private:
 

@@ -1214,7 +1214,7 @@ namespace {
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
-bool TrackBuilder::fitClickedTrackToHits(){
+bool TrackBuilder::fitClickedTrackToHits(bool backToBack){
 
   const double maxDistance = 10.0;      // [mm] truncation of the hit distance
   const double vertexRange = 10.0;      // [mm] vertex shift allowed, each coordinate
@@ -1225,30 +1225,70 @@ bool TrackBuilder::fitClickedTrackToHits(){
   Track3D aTrack = myFittedTrack;
   std::vector<TrackSegment3D> segments = aTrack.getSegments();
   if(segments.size()<2) return false;
+  backToBack = backToBack && segments.size()==2;
   const std::vector<Hit2DCollection> recHits = segments.front().getRecHits();
-  const TVector3 vertex0 = segments.front().getStart();
+  TVector3 vertex0 = segments.front().getStart();
   std::vector<double> lengths;
   for(const auto & aSegment: segments) lengths.push_back(aSegment.getLength());
 
-  // parameters: vertex (x, y, z), then theta, phi of each segment; lengths fixed
-  const unsigned int nParams = 3 + 2*segments.size();
+  // back-to-back 2-prong (as the automatic reconstruction: one straight line split at the
+  // vertex): start from the line through the two clicked ends, the clicked vertex projected
+  // on it; the first segment along +t, the second along -t
+  TVector3 lineTangent;
+  if(backToBack){
+    const TVector3 end0 = segments[0].getEnd(), end1 = segments[1].getEnd();
+    if((end0-end1).Mag()<1.0) return false;
+    lineTangent = (end0-end1).Unit();
+    const double minLength = 0.5; // [mm]
+    double position = (vertex0-end1)*lineTangent;
+    position = std::min(std::max(position, minLength), (end0-end1).Mag()-minLength);
+    vertex0 = end1 + position*lineTangent;
+    lengths = {(end0-end1).Mag()-position, position};
+    segments[0].setStartEnd(vertex0, end0);
+    segments[1].setStartEnd(vertex0, end1);
+  }
+
+  // parameters: vertex (x, y, z), then theta, phi of each segment (back-to-back: of the
+  // common line); lengths fixed
+  const unsigned int nDirections = backToBack ? 1 : segments.size();
+  const unsigned int nParams = 3 + 2*nDirections;
   std::vector<double> start{vertex0.X(), vertex0.Y(), vertex0.Z()};
-  for(const auto & aSegment: segments){
-    start.push_back(aSegment.getTangent().Theta());
-    start.push_back(aSegment.getTangent().Phi());
+  if(backToBack){
+    start.push_back(lineTangent.Theta());
+    start.push_back(lineTangent.Phi());
+  }
+  else{
+    for(const auto & aSegment: segments){
+      start.push_back(aSegment.getTangent().Theta());
+      start.push_back(aSegment.getTangent().Phi());
+    }
   }
   auto makeSegments = [&](const double *par){
     std::vector<TrackSegment3D> result = segments;
     TVector3 aVertex(par[0], par[1], par[2]);
     for(size_t iSegment=0;iSegment<result.size();++iSegment){
       TVector3 aTangent;
-      aTangent.SetMagThetaPhi(1.0, par[3+2*iSegment], par[4+2*iSegment]);
+      if(backToBack) aTangent.SetMagThetaPhi(iSegment==0 ? 1.0 : -1.0, par[3], par[4]);
+      else aTangent.SetMagThetaPhi(1.0, par[3+2*iSegment], par[4+2*iSegment]);
       result[iSegment].setStartEnd(aVertex, aVertex + lengths[iSegment]*aTangent);
     }
     return result;
   };
   auto lossFunction = [&](const double *par){ return nearestSegmentLoss(makeSegments(par), recHits, maxDistance); };
   const double initialLoss = lossFunction(start.data());
+  // back-to-back: the collinear start replaces the clicked track also when the fit fails
+  auto keepStart = [&](){
+    if(!backToBack) return false;
+    Track3D aStartTrack;
+    for(auto aSegment: makeSegments(start.data())){
+      aSegment.setRecHits(recHits);
+      aStartTrack.addSegment(aSegment);
+    }
+    aStartTrack.setHypothesisFitLoss(myFittedTrack.getHypothesisFitLoss());
+    myFittedTrack = aStartTrack;
+    myProfileBuilder.fill(myFittedTrack);
+    return true;
+  };
 
   ROOT::Fit::Fitter aFitter;
   aFitter.Config().MinimizerOptions().SetMinimizerType("Minuit2");
@@ -1262,9 +1302,10 @@ bool TrackBuilder::fitClickedTrackToHits(){
     settings.SetLimits(start[iPar]-range, start[iPar]+range);
   }
   if(!aFitter.FitFCN() || !(aFitter.Result().MinFcnValue()<initialLoss)){
-    std::cout<<KRED<<"Fit of the clicked track to the hits: no improvement, clicked track kept "<<RST
-             <<"(loss "<<initialLoss<<")"<<std::endl;
-    return false;
+    std::cout<<KRED<<"Fit of the clicked track to the hits: no improvement, "
+             <<(backToBack ? "clicked ends joined by a straight line" : "clicked track kept")<<RST
+             <<" (loss "<<initialLoss<<")"<<std::endl;
+    return keepStart();
   }
   std::vector<TrackSegment3D> fitted = makeSegments(aFitter.Result().GetParams());
 
@@ -1286,8 +1327,9 @@ bool TrackBuilder::fitClickedTrackToHits(){
   }
   const double finalLoss = nearestSegmentLoss(fitted, recHits, maxDistance);
   if(!(finalLoss<initialLoss)){
-    std::cout<<KRED<<"Fit of the clicked track to the hits: no improvement after the lengths, clicked track kept"<<RST<<std::endl;
-    return false;
+    std::cout<<KRED<<"Fit of the clicked track to the hits: no improvement after the lengths, "
+             <<(backToBack ? "clicked ends joined by a straight line" : "clicked track kept")<<RST<<std::endl;
+    return keepStart();
   }
 
   Track3D aFittedTrack;
@@ -1297,7 +1339,7 @@ bool TrackBuilder::fitClickedTrackToHits(){
   }
   aFittedTrack.setHypothesisFitLoss(myFittedTrack.getHypothesisFitLoss());
   const TVector3 vertex = fitted.front().getStart();
-  std::cout<<KGRN<<"Fit of the clicked track to the hits: loss "<<initialLoss<<" -> "<<finalLoss
+  std::cout<<KGRN<<"Fit of the clicked track to the hits"<<(backToBack ? " (back-to-back)" : "")<<": loss "<<initialLoss<<" -> "<<finalLoss
            <<", vertex moved by "<<(vertex-vertex0).Mag()<<" mm, lengths [mm]:";
   for(size_t iSegment=0;iSegment<fitted.size();++iSegment){
     std::cout<<" "<<lengths[iSegment]<<" -> "<<fitted[iSegment].getLength();

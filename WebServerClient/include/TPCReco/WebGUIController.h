@@ -168,6 +168,9 @@ private:
   // reconstruction mode (makeClickedTrack); shown and written instead of the TrackBuilder track
   std::shared_ptr<Track3D> myClickedTrack;
   bool isClickedThreeProng{false}; // myClickedTrack fitted in the 3-prong mode
+  // clicked 2-prong fit: alpha and carbon back-to-back (one straight line), as in the automatic
+  // reconstruction; false: independent directions
+  bool isTwoProngBackToBack{true};
   // 3-prong: shorter alphas matched to the dE/dx fit of the longest one (index: segment of
   // myClickedTrack, 0 = the longest, not matched)
   std::vector<TrackBuilder::ProfileMatch> myProfileMatches;

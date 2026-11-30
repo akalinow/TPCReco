@@ -131,6 +131,12 @@ ManualRecoTool    state machine of the clicked track reconstruction (port of Mar
     (after a fit, points not changed since) the clicked lines are white, semi-transparent; they
     get their colours back when a point is moved or added.
   * 2-prong (as above): the first point is the common vertex, then one point per segment end.
+    "Fit segments" fits alpha and carbon back-to-back, as the automatic reconstruction: one
+    straight line (common direction) and the vertex on it, starting from the line through the two
+    clicked ends with the clicked vertex projected on it; the two lengths are then set from the
+    charge along the line. When the fit does not improve on that start, the start is shown
+    (`TrackBuilder::fitClickedTrackToHits(backToBack)`; `isTwoProngBackToBack` in
+    `WebGUIController` switches back to independent directions).
   * 3-prong: "Add track", then click two points on the track (each point on two projections, as
     above); the vertex is not clicked. In every U/V/W projection each track defines a line
     through its two points, and the vertex is where these lines cross: one 3D vertex (time, X, Y)
