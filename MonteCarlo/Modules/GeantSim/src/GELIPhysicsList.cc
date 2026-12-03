@@ -15,6 +15,7 @@
 #include "G4eBremsstrahlung.hh"
 #include "G4eplusAnnihilation.hh"
 #include "G4ionIonisation.hh"
+#include "G4hIonisation.hh"
 #include "G4IonParametrisedLossModel.hh"
 #include "G4LossTableManager.hh"
 #include "G4UAtomicDeexcitation.hh"
@@ -144,7 +145,10 @@ void GELIPhysicsList::ConstructEM() {
 
         } else if (particleName == "proton") {
             //proton
+            auto hIoni = new G4hIonisation();
+            hIoni->SetStepFunction(0.000001, 50 * um);
             pmanager->AddProcess(new G4hMultipleScattering, -1, 1, 1);
+            ph->RegisterProcess(hIoni, particle);
 
         } else if (particleName == "alpha" ||
                    particleName == "He3") {

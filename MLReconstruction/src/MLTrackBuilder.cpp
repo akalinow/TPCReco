@@ -75,10 +75,10 @@ void TensorflowModel::fillMLInput(std::shared_ptr<EventTPC> eventTPC){
 
         double val = 0.0;
         int index = 0;
-        for (int iBinY = 0; iBinY <= inputDim[1]; ++iBinY){
+        for (int iBinY = 0; iBinY < inputDim[1]; ++iBinY){
              for(int iBinX = 1; iBinX <= inputDim[2]; ++iBinX){
-                for(auto hRawHits:  rawHits){
-                if (iBinX<=hRawHits->GetNbinsX() && iBinY<=hRawHits->GetNbinsY()){
+                for(const auto& hRawHits : rawHits){
+                if (iBinY >= 1 && iBinX <= hRawHits->GetNbinsX() && iBinY <= hRawHits->GetNbinsY()){
                     val = hRawHits->GetBinContent(iBinX, iBinY) / max;
                 }
                 else val = 0.0;

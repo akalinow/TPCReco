@@ -24,8 +24,12 @@ void GELISteppingAction::UserSteppingAction(const G4Step *aStep) {
 
 
     //register only hits in gas mixture (world is gas)
-    auto namepre = aStep->GetPostStepPoint()->GetTouchableHandle()->GetVolume()->GetName();
-    auto namepost = aStep->GetPostStepPoint()->GetTouchableHandle()->GetVolume()->GetName();
+    auto volPre = aStep->GetPreStepPoint()->GetTouchableHandle()->GetVolume();
+    auto volPost = aStep->GetPostStepPoint()->GetTouchableHandle()->GetVolume();
+    if (!volPre || !volPost)
+        return;
+    auto namepre = volPre->GetName();
+    auto namepost = volPost->GetName();
 
     if(namepre!="world_physical" || namepost != "world_physical")
         return;

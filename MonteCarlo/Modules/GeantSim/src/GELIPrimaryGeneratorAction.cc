@@ -11,6 +11,9 @@
 #include "G4Event.hh"
 #include "G4ParticleGun.hh"
 #include "G4IonTable.hh"
+#include "G4Proton.hh"
+#include "G4Neutron.hh"
+#include <stdexcept>
 #include "G4ParticleDefinition.hh"
 #include "G4String.hh"
 #include "G4GeneralParticleSource.hh"
@@ -52,7 +55,12 @@ void GELIPrimaryGenerator::GeneratePrimaryVertex(G4Event *evt) {
 const G4ParticleDefinition *GELIPrimaryGenerator::GetGeantParticleDefinition(const pid_type particleID) {
     auto A = prop->GetA(particleID);
     auto Z = prop->GetZ(particleID);
+    if (Z == 1 && A == 1) return G4Proton::ProtonDefinition();
+    if (Z == 0 && A == 1) return G4Neutron::NeutronDefinition();
     G4IonTable *iTable = G4IonTable::GetIonTable();
     auto particleDefinition = iTable->GetIon(Z, A, 0.);
+    if (!particleDefinition) {
+        throw std::runtime_error("GELIPrimaryGenerator: no G4ParticleDefinition for Z=" + std::to_string(Z) + ", A=" + std::to_string(A));
+    }
     return particleDefinition;
 }
