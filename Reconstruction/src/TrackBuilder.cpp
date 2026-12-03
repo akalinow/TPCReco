@@ -1361,6 +1361,25 @@ bool TrackBuilder::setDeconvolution(bool enable){
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
+void TrackBuilder::setClickedTrack(const Track3D & aTrack){
+
+  mydEdxHisto = TH1F();
+  myClickeddEdx = ClickeddEdx();
+  Track3D aClickedTrack;
+  for(const auto & aSaved: aTrack.getSegments()){
+    TrackSegment3D aSegment;
+    aSegment.setGeometry(myGeometryPtr);
+    aSegment.setStartEnd(aSaved.getStart(), aSaved.getEnd());
+    aSegment.setRecHits(myRecHits);
+    aSegment.setPID(aSaved.getPID());
+    aClickedTrack.addSegment(aSegment);
+  }
+  myFittedTrack = aClickedTrack;
+  myFittedTrack.setHypothesisFitLoss(0);
+  myProfileBuilder.fill(myFittedTrack);
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
 pid_type TrackBuilder::fitLongestSegmentdEdx(){
 
   mydEdxHisto = TH1F();

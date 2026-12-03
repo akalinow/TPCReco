@@ -129,6 +129,9 @@ private:
   const Track3D & displayedTrack() const;
   /// clicked track with the particle types of the manual reconstruction mode: segments sorted
   /// by length; 2-prong: alpha (longer) + carbon-12, 3-prong: all alphas
+  /// dE/dx fit of the clicked track (TrackBuilder's current track, myClickedTrack): 2-prong as in the
+  /// automatic reconstruction, 3-prong the longest alpha and the shorter ones matched to it
+  void fitClickedTrackdEdx();
   static Track3D makeClickedTrack(const Track3D & aTrack, ManualRecoTool::Mode aMode);
   /// looks the current event up in the output file (mySavedTrack, mySavedEventType)
   void readSavedRecoEvent();

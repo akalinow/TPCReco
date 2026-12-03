@@ -56,6 +56,11 @@ public:
   const TrackSegment2D & getSegment2D(int iDir, unsigned int iTrack=0) const;
 
   void getSegment2DCollectionFromGUI(const std::vector<double> & segmentsXY);
+
+  /// a given track (e.g. a clicked track read back from the output file) as the current clicked
+  /// track: its segment end points and particle types, with the rec hits and geometry of the
+  /// current event, for the clicked-track fits (fitClickedTwoProngdEdx, fitLongestSegmentdEdx)
+  void setClickedTrack(const Track3D & aTrack);
   
   const TrackSegment3D & getSegment3DSeed() const;
 

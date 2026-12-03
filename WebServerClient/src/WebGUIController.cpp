@@ -477,6 +477,28 @@ void WebGUIController::eventLoaded(){
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
+void WebGUIController::fitClickedTrackdEdx(){
+
+  myProfileMatches.clear();
+  if(!myClickedTrack) return;
+  auto aTrackBuilder = myEventSource->getTrackBuilder();
+  // 2-prong: dE/dx fit as in the automatic reconstruction (12C + alpha allowed)
+  if(!isClickedThreeProng) aTrackBuilder->fitClickedTwoProngdEdx();
+  // 3-prong: dE/dx fit of the longest segment (alpha only), the shorter alphas shifted along it
+  // -> lengths from dE/dx
+  if(isClickedThreeProng && aTrackBuilder->fitLongestSegmentdEdx()!=pid_type::UNKNOWN){
+    myProfileMatches.resize(myClickedTrack->getSegments().size());
+    for(size_t iSegment=1;iSegment<myProfileMatches.size();++iSegment){
+      myProfileMatches[iSegment] = aTrackBuilder->matchToLongestAlpha(myClickedTrack->getSegments().at(iSegment));
+      const auto & aMatch = myProfileMatches[iSegment];
+      std::cout<<KBLU<<"Alpha "<<iSegment+1<<": "<<RST<<"length "<<myClickedTrack->getSegments().at(iSegment).getLength()
+               <<" mm, matched to the longest alpha with delta "<<aMatch.delta<<" mm -> length from dE/dx "
+               <<aMatch.length<<" mm (scale "<<aMatch.scale<<")"<<std::endl;
+    }
+  }
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
 void WebGUIController::refresh(){
 
   // equivalent of MainFrame::Update() without the drawing, which is done on demand by getView()
@@ -491,6 +513,18 @@ void WebGUIController::refresh(){
     // an event is written on "Next event" (writeCurrentEvent); ONLINE mode, without navigation:
     // automatic output once per loaded event
     if(myFileOutput && isOnline()) myFileOutput->update(myEventSource);
+  }
+  // manual RECO mode, a clicked track read back from the output file (coming back to an event, or
+  // switching the mode on): its dE/dx fit again (the fit is not stored); the saved track itself is
+  // not changed
+  if(isRecoModeOn && mySavedTrack && myClickedTrack!=mySavedTrack && mySavedTrack->getSegments().size()>=2){
+    bool isAllAlpha = true;
+    for(const auto & aSegment: mySavedTrack->getSegments()) isAllAlpha &= aSegment.getPID()==pid_type::ALPHA;
+    isClickedThreeProng = isAllAlpha;
+    myEventSource->getTrackBuilder()->setClickedTrack(*mySavedTrack);
+    isTrackBuilderManual = true; // the automatic reconstruction is made again when RECO mode is left
+    myClickedTrack = mySavedTrack;
+    fitClickedTrackdEdx();
   }
   // manual RECO mode: the shown track (read back from the output file, fitted clicked or automatic)
   // is the starting point: its points as clicked points
@@ -908,22 +942,7 @@ std::string WebGUIController::execute(const crow::json::rvalue & command){
     myEventSource->getTrackBuilder()->fitClickedTrackToHits(!isClickedThreeProng && isTwoProngBackToBack);
     myClickedTrack = std::make_shared<Track3D>(makeClickedTrack(myEventSource->getTrackBuilder()->getTrack3D(0),
                                                                 myRecoTool->getMode()));
-    // 3-prong: dE/dx fit of the longest segment, as in the automatic reconstruction (for the plot)
-    myProfileMatches.clear();
-    // 2-prong: dE/dx fit as in the automatic reconstruction (12C + alpha allowed)
-    if(!isClickedThreeProng) myEventSource->getTrackBuilder()->fitClickedTwoProngdEdx();
-    if(isClickedThreeProng && myEventSource->getTrackBuilder()->fitLongestSegmentdEdx()!=pid_type::UNKNOWN){
-      // the shorter alphas: shift along the long alpha's dE/dx fit -> lengths from dE/dx
-      myProfileMatches.resize(myClickedTrack->getSegments().size());
-      for(size_t iSegment=1;iSegment<myProfileMatches.size();++iSegment){
-        myProfileMatches[iSegment] =
-          myEventSource->getTrackBuilder()->matchToLongestAlpha(myClickedTrack->getSegments().at(iSegment));
-        const auto & aMatch = myProfileMatches[iSegment];
-        std::cout<<KBLU<<"Alpha "<<iSegment+1<<": "<<RST<<"length "<<myClickedTrack->getSegments().at(iSegment).getLength()
-                 <<" mm, matched to the longest alpha with delta "<<aMatch.delta<<" mm -> length from dE/dx "
-                 <<aMatch.length<<" mm (scale "<<aMatch.scale<<")"<<std::endl;
-      }
-    }
+    fitClickedTrackdEdx();
     std::cout<<KBLU<<"Particle types ("<<ManualRecoTool::modeName(myRecoTool->getMode())<<"): "<<RST;
     for(const auto & aSegment: myClickedTrack->getSegments()) std::cout<<aSegment.getPID()<<" ";
     std::cout<<std::endl;
@@ -1411,7 +1430,9 @@ crow::json::wvalue WebGUIController::makeChargeProfilePanel(const Track3D & aTra
   }
 
   TF1 dEdx = myEventSource->getTrackBuilder()->getdEdx();
-  if(dEdx.GetNpar() && !mySavedTrack){ // the fitted model belongs to the TrackBuilder track
+  // the model belongs to the track the dE/dx fit was made for: the automatic reconstruction or the
+  // clicked track (also when read back from the output file)
+  if(dEdx.GetNpar() && (&aTrack==&myEventSource->getTrackBuilder()->getTrack3D(0) || isClickedWithFit)){
     double carbonScale = dEdx.GetParameter("carbonScale");
     auto curve = [&dEdx](){
       std::vector<double> cx, cy;
