@@ -19,6 +19,7 @@ EventSourceGRAW::EventSourceGRAW(const std::string & geometryFileName):EventSour
   loadGeometry(geometryFileName);
   GRAW_EVENT_FRAGMENTS = myGeometryPtr->GetAsadNboards();
   myPedestalCalculator.SetGeometryAndInitialize(myGeometryPtr);
+  myQuietCellPedestal.SetGeometry(myGeometryPtr);
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
@@ -271,6 +272,7 @@ void EventSourceGRAW::collectEventFragments(unsigned int eventId){
     if(fillEventType==EventType::tpc) fillEventFromFrame(myDataFrame);
     else if(fillEventType==EventType::raw) fillEventRawFromFrame(myDataFrame);
   }
+  if(fillEventType==EventType::tpc) applyQuietCellPedestal();
   fillEventTPC();
 }
 /////////////////////////////////////////////////////////
@@ -426,6 +428,11 @@ void EventSourceGRAW::configurePedestal(const boost::property_tree::ptree &confi
   };
   
   removePedestal = config.get<bool>("remove");
+  quietCellPedestal = config.get<bool>("quietCells", false);
+  myQuietCellPedestal.SetThreshold(config.get<double>("quietThreshold", myQuietCellPedestal.GetThreshold()));
+  myQuietCellPedestal.SetMaskStrips(config.get<int>("quietMaskStrips", myQuietCellPedestal.GetMaskStrips()));
+  myQuietCellPedestal.SetMaskCells(config.get<int>("quietMaskCells", myQuietCellPedestal.GetMaskCells()));
+  myQuietCellPedestal.SetMinCells(config.get<int>("quietMinCells", myQuietCellPedestal.GetMinCells()));
   
   parser("minPedestalCell", &PedestalCalculator::SetMinPedestalCell);
   parser("maxPedestalCell", &PedestalCalculator::SetMaxPedestalCell);
@@ -443,6 +450,14 @@ std::string EventSourceGRAW::getNextFilePath(){
   // Without a next chunk the current file is returned (as with the read-ahead disabled).
   std::string nextFilePath = findGrawChunkPath(myFilePath, +1);
   return nextFilePath.empty() ? myFilePath : nextFilePath;
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
+void EventSourceGRAW::applyQuietCellPedestal(){
+
+  if(removePedestal && quietCellPedestal && myCurrentPEvent) myQuietCellPedestal.CorrectEvent(*myCurrentPEvent);
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////

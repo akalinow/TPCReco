@@ -191,6 +191,36 @@
         "defaultValue": 506,
         "description": "Signal time cell range - maximal value.\nType: int"
     },
+    "quietCells":{
+        "group": "pedestal",
+        "type": "bool",
+        "defaultValue": false,
+        "description": "Second pass of the pedestal subtraction: the pedestal of each channel is corrected by the mean of its cells away from the signal (see quietThreshold, quietMaskStrips, quietMaskCells, quietMinCells).\nType: bool"
+    },
+    "quietThreshold":{
+        "group": "pedestal",
+        "type": "float",
+        "defaultValue": 35,
+        "description": "quietCells: cells above this value [ADC] after the first pass mark the signal.\nType: float"
+    },
+    "quietMaskStrips":{
+        "group": "pedestal",
+        "type": "int",
+        "defaultValue": 3,
+        "description": "quietCells: the signal mask is extended by this number of strips on both sides.\nType: int"
+    },
+    "quietMaskCells":{
+        "group": "pedestal",
+        "type": "int",
+        "defaultValue": 20,
+        "description": "quietCells: the signal mask is extended by this number of time cells on both sides.\nType: int"
+    },
+    "quietMinCells":{
+        "group": "pedestal",
+        "type": "int",
+        "defaultValue": 100,
+        "description": "quietCells: minimal number of quiet cells of a channel; otherwise the pedestal of the pedestal cells is kept.\nType: int"
+    },
     "recoClusterEnable":{
         "group": "hitFilter",
         "type" : "bool",

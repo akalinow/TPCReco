@@ -12,6 +12,7 @@
 #include "TPCReco/EventSourceBase.h"
 #include "TPCReco/EventRaw.h"
 #include "TPCReco/PedestalCalculatorGRAW.h"
+#include "TPCReco/PedestalCalculatorQuietCell.h"
 #include <boost/property_tree/json_parser.hpp>
 
 class EventSourceGRAW: public EventSourceBase {
@@ -93,6 +94,11 @@ private:
 protected: // needed for EventSourceMultiGRAW
 
   bool removePedestal{true};
+
+  // optional second pass of the pedestal subtraction (pedestal.quietCells), see PedestalCalculatorQuietCell
+  bool quietCellPedestal{false};
+  PedestalCalculatorQuietCell myQuietCellPedestal;
+  void applyQuietCellPedestal();
 
 private:
   unsigned long int startingEventIndex{0};

@@ -14,6 +14,14 @@ nor the XCFG frame format files.
   header (`graw::FrameHeader`) and samples of one ASAD board,
   `sample(aget, channel, cell)`, `forEachSample(aget, channel, f)`.
 * `PedestalCalculatorGRAW` – pedestal and FPN subtraction of a `graw::Frame`.
+* `PedestalCalculatorQuietCell` ([PedestalCalculatorQuietCell.h](include/TPCReco/PedestalCalculatorQuietCell.h)) –
+  optional second pass of the pedestal subtraction, run on the `PEventTPC` after `PedestalCalculatorGRAW`.
+  The pedestal from the pedestal cells (`pedestal.minPedestalCell`–`maxPedestalCell`, default 5–25) has a
+  statistical error of a few ADC per event and channel, and is ~3 ADC below the baseline of the rest of the frame.
+  For each channel the class subtracts the mean of its quiet cells: cells above `quietThreshold` (35 ADC) are
+  masked, the mask is extended by ±`quietMaskCells` (20) time cells and ±`quietMaskStrips` (3) strips of the same
+  direction, and channels with fewer than `quietMinCells` (100) unmasked cells are left unchanged.
+  Switched on with `pedestal.quietCells` (default `false`) in `EventSourceGRAW` and `EventSourceMultiGRAW`.
 
 The event sources `EventSourceGRAW` (all ASAD boards in one file) and
 `EventSourceMultiGRAW` (one file per ASAD board) in the EventSources module
@@ -62,9 +70,11 @@ Data items follow the header:
   bytes, growing file).
 * `GrawFileVsGET_tst` – built only if the GET software is found: compares
   frame headers and all samples with the GET reader.
+* `PedestalCalculatorQuietCell_tst` – quiet-cell correction on synthetic events (flat offset, masking of
+  the signal and its neighbours, minimum number of quiet cells, threshold and mask settings).
 * `GrawToROOT_tst` (FileOutput module) – conversion of the test data to ROOT.
 
 ```Shell
 cd build
-ctest -R Graw --output-on-failure
+ctest -R "Graw|PedestalCalculatorQuietCell" --output-on-failure
 ```

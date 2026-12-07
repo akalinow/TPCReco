@@ -13,3 +13,6 @@ if(${GET_FOUND})
                 ${GET_ROOT_LIBRARY} Qt5::Core)
   target_compile_definitions(GrawFileVsGET_tst PRIVATE ${TEST_DEFINITIONS})
 endif()
+
+add_unit_test(PedestalCalculatorQuietCell_tst GrawToROOT)
+target_compile_definitions(PedestalCalculatorQuietCell_tst PRIVATE ${TEST_DEFINITIONS})

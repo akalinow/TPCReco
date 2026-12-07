@@ -478,6 +478,7 @@ void EventSourceMultiGRAW::collectEventFragments(unsigned int eventId){
     else if(fillEventType==EventType::raw) fillEventRawFromFrame(myDataFrame);
     nFragments++; 
   }
+  if(fillEventType==EventType::tpc) applyQuietCellPedestal();
   fillEventTPC();
   
   if(nFragments!=GRAW_EVENT_FRAGMENTS) {
