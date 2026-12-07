@@ -615,5 +615,95 @@
         "type": "string",
         "defaultValue": "",
         "description": "Data directories (comma separated) scanned for the GRAW runs without a data set in the Open dialog of tpcWebGUI (the directory and its subdirectories, one level). Empty: input.eventListDataPath, or the directory above the one of the input files.\nType: string"
+    },
+    "noiseRunFile":{
+        "group": "noiseEstimator",
+        "type": "string",
+        "defaultValue": "",
+        "description": "Run data-set JSON (Analysis/python/HIgS_<year>_runs/<run>.json): tpcNoiseEstimator takes input.dataFile and input.geometryFile from it and writes its results into the noise block of the file. Empty: input.dataFile and input.geometryFile, no run file update.\nType: string"
+    },
+    "noiseEvents":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 3000,
+        "description": "Number of events used by tpcNoiseEstimator, drawn at random from all entries of the run (all chunks, see noiseAllChunks); <= 0 or more than the run has: all.\nType: int"
+    },
+    "noiseAllChunks":{
+        "group": "noiseEstimator",
+        "type": "bool",
+        "defaultValue": true,
+        "description": "tpcNoiseEstimator: use all chunks of the run (found next to the input files); false: the input files only.\nType: bool"
+    },
+    "noiseSeed":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 1,
+        "description": "tpcNoiseEstimator: seed of the random event selection.\nType: int"
+    },
+    "noiseThreshold":{
+        "group": "noiseEstimator",
+        "type": "float",
+        "defaultValue": 35.0,
+        "description": "tpcNoiseEstimator: a strip number (all sections) with a cell above this charge [ADC] is hot (signal).\nType: float"
+    },
+    "noiseMaskStrips":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 8,
+        "description": "tpcNoiseEstimator: channels within this number of strips of a hot strip number (same direction) are not used.\nType: int"
+    },
+    "noiseMaxLag":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 100,
+        "description": "tpcNoiseEstimator: largest time lag [cells] of the measured autocovariance.\nType: int"
+    },
+    "noiseShortLags":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 40,
+        "description": "tpcNoiseEstimator: lags [cells] of the short (filtered) part of the noise model; the autocovariance above the offset is tapered to zero over its last 10 lags.\nType: int"
+    },
+    "noiseOffsetLagMin":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 40,
+        "description": "tpcNoiseEstimator: the per-channel offset variance of the noise model is the mean autocovariance at lags [noiseOffsetLagMin, noiseOffsetLagMax].\nType: int"
+    },
+    "noiseOffsetLagMax":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 75,
+        "description": "tpcNoiseEstimator: see noiseOffsetLagMin.\nType: int"
+    },
+    "noiseKernelTaps":{
+        "group": "noiseEstimator",
+        "type": "int",
+        "defaultValue": 30,
+        "description": "tpcNoiseEstimator: half length K of the FIR kernel of the noise model (K + 1 taps).\nType: int"
+    },
+    "noiseOutputDir":{
+        "group": "noiseEstimator",
+        "type": "string",
+        "defaultValue": ".",
+        "description": "tpcNoiseEstimator: directory of Noise_<run>.json (distributions) and NoiseReport_<run>.ipynb (report).\nType: string"
+    },
+    "noiseUpdateRunFile":{
+        "group": "noiseEstimator",
+        "type": "bool",
+        "defaultValue": true,
+        "description": "tpcNoiseEstimator: write the noise block (summary and the TPCNoiseGenerator configuration) into noiseRunFile.\nType: bool"
+    },
+    "noisePathMap":{
+        "group": "noiseEstimator",
+        "type": "string",
+        "defaultValue": "",
+        "description": "tpcNoiseEstimator: prefix replacements for the data files of the run JSON, old=new[,old2=new2] (e.g. on another host).\nType: string"
+    },
+    "noiseExecuteReport":{
+        "group": "noiseEstimator",
+        "type": "bool",
+        "defaultValue": true,
+        "description": "tpcNoiseEstimator: execute the report notebook with jupyter nbconvert.\nType: bool"
     }
 }

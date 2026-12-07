@@ -30,6 +30,9 @@ public:
 
   std::shared_ptr<TH1D> getFpnProfilePerAget(int coboId, int asadId, int agetId) { return myPedestalCalculator.GetFpnProfilePerAget(coboId, asadId, agetId); }
 
+  // baseline subtracted from a cell of the current event: relative pedestal of the channel + average FPN of the AGET in that cell
+  double getPedestalCorrection(int coboId, int asadId, int agetId, int chanId, int cell) { return myPedestalCalculator.GetPedestalCorrection(coboId, asadId, agetId, chanId, cell); }
+
   std::shared_ptr<eventraw::EventRaw> getCurrentEventRaw() { return myCurrentEventRaw; }
 
   void loadDataFile(const std::string & fileName);

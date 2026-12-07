@@ -385,12 +385,24 @@ def main():
         return
 
     os.makedirs(args.output, exist_ok=True)
+    # results of tpcNoiseEstimator (the "noise" block) are kept when the files are rewritten
+    kept = {}
     for oldFile in glob.glob(os.path.join(args.output, "*.json")):  # runs removed from the logbook
+        try:
+            with open(oldFile) as f:
+                old = json.load(f)
+            if "noise" in old:
+                kept[os.path.basename(oldFile)] = old["noise"]
+        except (OSError, ValueError):
+            pass
         os.remove(oldFile)
     for run in runs:
         fileName = os.path.join(args.output, run["run_id"].replace(":", "-") + ".json")
+        dataSet = toDataSet(run)
+        if os.path.basename(fileName) in kept:
+            dataSet["noise"] = kept[os.path.basename(fileName)]
         with open(fileName, "w") as f:
-            json.dump(toDataSet(run), f, indent=2)
+            json.dump(dataSet, f, indent=2)
             f.write("\n")
 
     nPhysics = sum(r["run_type"] == "Physics" for r in runs)

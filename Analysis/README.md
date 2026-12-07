@@ -16,7 +16,7 @@ cd <build>/resources
 | Directory   | Content |
 |-------------|---------|
 | `bin/`      | sources of the command line programs (table below) |
-| `python/`   | batch drivers: `makeRunList.py`, `runBatchJobs.py` (data and MC) |
+| `python/`   | batch drivers: `makeRunList.py`, `runBatchJobs.py` (data and MC), `runNoiseEstimator.py` |
 | `python/HIgS_2022_runs/`, `python/HIgS_2026_runs/` | per-run data sets (one JSON file per run), made by `makeRunList.py` |
 | `python/HIgS_2022_MC_runs/` | MC setups (one JSON file per setup), made by `makeRunList.py --mc` |
 | `config/`   | configs for `recoEventsAnalysis`, `rawPedestalAnalysis`, cuts |
@@ -32,6 +32,7 @@ cd <build>/resources
 | `recoEventsAnalysis` | `TPCRecoData` tree | `Histos.root`, `Trees.root` (HIgS analysis: cuts, beam-frame kinematics) |
 | `rawTrackDiffusionAnalysis` | raw data + reco file (`TPCRecoData` or plain `trackTree`) | tree with transverse hit MEAN/RMS per U/V/W projection; optional event display dump |
 | `rawSignalAnalysis`, `rawPedestalAnalysis` | raw data | signal / pedestal histograms |
+| `tpcNoiseEstimator` | run JSON (raw data) | noise of the run: `noise` block of the run JSON, distributions, report notebook (section [Noise](#noise)) |
 | `recoEventsClean`, `recoEventsDiff`, `recoEventsComparison` | reco files | event selection by id, comparison of two reconstructions |
 | `recoEnergyScaleFitter` | reco events of calibration runs | length / energy scale and offset corrections (`--type length\|energy_cms\|energy_lab\|zenek`) |
 
@@ -227,3 +228,37 @@ root -l -b -q '../examples/makePlots.cpp("HIgS_2022/9.85MeV/2022-08-22T22-03-11.
 `--recoFile` may be a `TPCRecoData` file or a plain `trackTree` ntuple (tracks rebuilt from the vertex
 and the α/C end points). Event display dump and per-hit dump: JSON blocks `eventDump`
 and `trackDiffusion.dumpHits`; see `--help`.
+
+## Noise
+
+`tpcNoiseEstimator` measures the electronic noise of a run in the pedestal-subtracted GRAW data, away from the
+tracks, and derives the configuration of the MC module `TPCNoiseGenerator` (`MonteCarlo/Modules/README.md`).
+Per event, a strip number (all sections) with a cell above `noiseThreshold` (35 ADC) is hot; the channels within
+±`noiseMaskStrips` (8) strips of a hot one are not used, the others give, over the whole signal window:
+amplitude distribution and σ (all, per direction, per channel), per-channel offset (window mean), time
+autocovariance, correlation between strips and between the sections of a strip number, σ of the section sums, σ
+per event, and per channel the pedestal: `pedestal`, the baseline subtracted by the reconstruction (mean of the
+pedestal cells 5–25 plus the AGET FPN level there, all events), and `pedestalFrame`, the raw baseline over the whole
+signal window (events where the channel is quiet; ~4 ADC above `pedestal`, the raw baseline rises after cell ~20).
+Events: `noiseEvents` (3000) entries drawn at random (`noiseSeed`) from all chunks of the run (`noiseAllChunks`; the
+chunks are found next to the chunk-0 files of the run JSON), all entries if the run has fewer. Noise model: offset² = autocovariance plateau (lags 40–75), FIR kernel = square root of the remaining
+spectrum (lags ≤ 40), `noiseScaleUVW` = σ per direction / σ.
+
+```Bash
+../bin/tpcNoiseEstimator --noiseEstimator.noiseRunFile ../python/HIgS_2022_runs/2022-04-12T08-03-44.json \
+    --noiseEstimator.noiseEvents 3000 --noiseEstimator.noiseOutputDir noise
+```
+
+Output:
+- the `noise` block of the run JSON (other keys unchanged; kept by `makeRunList.py` when it rewrites the file):
+  summary (σ, σ U/V/W, mean, skewness, kurtosis, autocorrelation, strip and section correlation) and
+  `TPCNoiseGenerator` (`noiseOffsetSigma`, `noiseScaleUVW`, `noiseKernel`, signal window) — copy it into the MC
+  controller configuration;
+- `Noise_<run>.json`: all distributions, per-channel σ and pedestals, chunk / entry / event id of the events used;
+- `NoiseReport_<run>.ipynb`: report notebook, executed with `jupyter nbconvert` (`noiseExecuteReport`).
+
+Options: group `noiseEstimator` (`tpcNoiseEstimator --help`). Without `noiseRunFile` the input is
+`input.dataFile`/`input.geometryFile` and no run file is written. `noisePathMap` (`OLD=NEW,...`) replaces prefixes
+of the data paths in the run JSON (other machines). About 0.6 s per event (3000 events: ~30 min per run).
+All runs with data, in parallel: `../python/runNoiseEstimator.py ../python/HIgS_2022_runs --output noise --jobs 8`
+(runs with a `noise` block are skipped unless `--force`; `--events`, `--pathMap`).
