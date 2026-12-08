@@ -8,8 +8,11 @@
 #include <TSystem.h>
 
 #include <algorithm>
+#include <functional>
 #include <map>
+#include <string>
 #include <utility>
+#include <vector>
 
 
 #include "TPCReco/EventSourceBase.h"
@@ -274,7 +277,24 @@ long FileOutput::keepLastEntryPerEvent(const std::string & fileName){
       if(aOutput.GetListOfKeys()->FindObject(aKey->GetName())) continue; // the highest cycle only
       aOutput.cd();
       if(std::string(aKey->GetName())=="TPCData"){
+        // CloneTree skips disabled branches (output.disabledBranches, e.g. Event.myChargeMap):
+        // clone them too, disabled, so that the layout stays the same as in files not rewritten.
+        // hadd drops the entries of files whose layout differs from the first file.
+        std::vector<std::string> disabledNames;
+        std::function<void(TObjArray*)> findDisabled = [&](TObjArray *aBranches){
+          for(auto aBranchObj: *aBranches){
+            auto aBranch = static_cast<TBranch*>(aBranchObj);
+            if(aBranch->TestBit(kDoNotProcess)) disabledNames.push_back(aBranch->GetName());
+            findDisabled(aBranch->GetListOfBranches());
+          }
+        };
+        findDisabled(aTree->GetListOfBranches());
+        aTree->SetBranchStatus("*", true);
         TTree *aNewTree = aTree->CloneTree(0);
+        for(const auto & aName: disabledNames){
+          aTree->SetBranchStatus(aName.c_str(), false);
+          aNewTree->SetBranchStatus(aName.c_str(), false);
+        }
         for(auto iEntry: kept){
           aTree->GetEntry(iEntry);
           aNewTree->Fill();
