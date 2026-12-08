@@ -61,6 +61,8 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Init(boost::property_tree::ptree conf
     auto optional = [&config](const std::string &key) {
         return config.get_optional<std::string>(key) ? ConfigManager::getScalar<double>(config, key) : 0.0;
     };
+    driftAttachment = optional("driftAttachment");
+    if(driftAttachment<0) throw std::runtime_error("TPCDigitizerSRC: driftAttachment must be >= 0");
     haloFractionT = optional("haloFractionT"); haloSigmaT = optional("haloSigmaT");
     haloFractionL = optional("haloFractionL"); haloSigmaL = optional("haloSigmaL");
     if(haloFractionT<0 || haloFractionT>1 || haloFractionL<0 || haloFractionL>1 || haloSigmaT<0 || haloSigmaL<0)
@@ -103,8 +105,9 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Process(ModuleExchangeSpace &event) {
 	      const double drift = std::max(0.0, pos.Z() - triggerShiftZ - driftGEMZ) / 10.0; // [cm] physical drift distance
 	      const double sT = driftDiffusionT * std::sqrt(drift), sL = driftDiffusionL * std::sqrt(drift);
 	      const bool haloT = haloFractionT > 0 && haloSigmaT > 0, haloL = haloFractionL > 0 && haloSigmaL > 0;
+	      const double survive = std::exp(-driftAttachment * drift); // electron attachment, 1 when off
 	      if (sT > 0 || sL > 0 || haloT || haloL) {
-		const double q = edep * MeVToChargeScale / driftSubCharges;
+		const double q = survive * edep * MeVToChargeScale / driftSubCharges;
 		const double hT = std::sqrt(sT * sT + haloSigmaT * haloSigmaT), hL = std::sqrt(sL * sL + haloSigmaL * haloSigmaL);
 		for (int i = 0; i < driftSubCharges; i++) {
 		  // halo: no random numbers drawn when disabled (same events as before for a given seed)
@@ -115,9 +118,9 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Process(ModuleExchangeSpace &event) {
 		  if(enableSimHitsPerTrack) calculator->addCharge(p, q, trackPEventTPC);
 		}
 	      } else {
-		calculator->addCharge(pos, edep * MeVToChargeScale, currentPEventTPC);
+		calculator->addCharge(pos, survive * edep * MeVToChargeScale, currentPEventTPC);
 		// used by Track3DBuilder to store true RecHits per individual generator level TrackSegment3D
-		if(enableSimHitsPerTrack) calculator->addCharge(pos, edep * MeVToChargeScale, trackPEventTPC);
+		if(enableSimHitsPerTrack) calculator->addCharge(pos, survive * edep * MeVToChargeScale, trackPEventTPC);
 	      }
 	    }
         }

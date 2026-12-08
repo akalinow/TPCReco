@@ -54,3 +54,17 @@ void EProviderGausBW::ValidateParamValues() {
     CheckCondition(std::abs(paramVals["resonanceE"] - paramVals["meanE"]) < 5*paramVals["sigmaE"],
                    "resonance more than 5 sigma away from the beam energy!");
 }
+
+EProviderUniform::EProviderUniform() {
+    paramVals["minE"] = 10.0;
+    paramVals["maxE"] = 14.0;
+}
+
+double EProviderUniform::GetEnergy() {
+    return randGen->Uniform(paramVals["minE"], paramVals["maxE"]);
+}
+
+void EProviderUniform::ValidateParamValues() {
+    CheckCondition(paramVals["minE"] >= 0, "minE cannot be smaller than 0!");
+    CheckCondition(paramVals["maxE"] >= paramVals["minE"], "maxE cannot be smaller than minE!");
+}

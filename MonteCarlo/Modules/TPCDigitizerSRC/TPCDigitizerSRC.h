@@ -48,6 +48,8 @@ private:
     // at 190 and 250 mbar, 3 Dec 2026), not explained by diffusion.
     double haloFractionT{0}, haloSigmaT{0};
     double haloFractionL{0}, haloSigmaL{0};
+    // optional electron attachment along the drift (default off): charge *= exp(-driftAttachment * d), d as above [cm]
+    double driftAttachment{0}; // [1/cm]
 
     REGISTER_MODULE(TPCDigitizerSRC)
 };
