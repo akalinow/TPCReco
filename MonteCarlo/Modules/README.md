@@ -33,6 +33,8 @@ implement `VModule`'s pure virtual methods:
   strip response histograms from a ROOT file that corresponds to the chosen TPC working conditions (including:
   drift velocity, electronics sampling rate and peaking time, "effective" Gaussian diffusion). More strip response
   ROOT files can be generated using ROOT macro [testStripResponseCalculator](../../Reconstruction/examples/testStripResponseCalculator.cxx).
+* [TPCNoiseGenerator](TPCNoiseGenerator) - Adds the electronic noise of the readout (time-correlated Gaussian noise
+  with a per-channel offset) to every cell of the signal window of every channel of the digitized event
 
 `RunController` class creates all the modules, initializes them (Init method), runs Process method in the right order, and then cleans up with Finish method.
 
@@ -95,6 +97,7 @@ Place after `Generator`. Mutually exclusive with `ToyIonizationSilmulator`.
 - Optional: [TrackTruncator](TrackTruncator) - Required for truncated `Track3D`s/`SimEvent`s. Place after `TriggerSimulator` (if present) or after `TPCDigitizerRandom`/`TPCDigitizerSRC` (otherwise).
 - Optional: [TPCDigitizerRandom](TPCDigitizerRandom) - Required for raw signals. Place after `TriggerSimulator` (if present) or after `GeantSim`/`ToyIonizationSimulator` (otherwise). Mutually exclusive with `TPCDigitizerSRC`.
 - Optional: [TPCDigitizerSRC](TPCDigitizerSRC) - Required for raw signals. Place after `TriggerSimulator` (if present) or after `GeantSim`/`ToyIonizationSimulator` (otherwise). Mutually exclusive with `TPCDigitizerRandom`.
+- Optional: [TPCNoiseGenerator](TPCNoiseGenerator) - Electronic noise. Place right after `TPCDigitizerRandom`/`TPCDigitizerSRC`.
 - Optional: [Track3DBuilder](Track3DBuilder) - Required for `Track3D`s. Place after `TPCDigitizer[*]` (if present), else after `TrackTruncator`/`TriggerSimulator` (if present), else after `GeantSim`/`ToyIonizationSimulator`. One of `TPCDigitizer[*]` modules must be present in order to populate `RecHit2D` deposits per track in `Track3D` collections.
 - MANDATORY: [EventFileExporter](EventFileExporter) - Should be the very last module.
 
@@ -404,7 +407,11 @@ Configuration template:
   "driftDiffusionT": {},
   "driftDiffusionL": {},
   "driftGEMZ": {},
-  "driftSubCharges": {}
+  "driftSubCharges": {},
+  "haloFractionT": {},
+  "haloSigmaT": {},
+  "haloFractionL": {},
+  "haloSigmaL": {}
 }
 ```
 
@@ -432,6 +439,53 @@ from the true and the trigger-shifted vertex): sigma^2 = sigma0^2 + D^2 d, with 
 non-diffusion part). Diffusion coefficients for the HIgS 2022 working points (pure CO2, Magboltz): 0.199 mm/sqrt(cm)
 (190 mbar, 3332 V), 0.205 (250 mbar, 2744 V), 0.263 (130 mbar, 1764 V); D_L = D_T within 1 %.
 * `"driftSubCharges"` - `int`, optional (default 10), number of sub-charges per hit for the drift diffusion
+* `"haloFractionT"`, `"haloSigmaT"` - `float`, optional (default 0 = off), fraction of the sub-charges displaced in
+  addition by a Gaussian of `haloSigmaT` millimiters in X_DET and Y_DET (transverse halo)
+* `"haloFractionL"`, `"haloSigmaL"` - `float`, optional (default 0 = off), the same along Z_DET (longitudinal halo)
+
+The halo describes the wide component of the measured charge profiles across the track, not explained by the
+diffusion: about 7-8 % of the charge with a total width of about 2.2 mm (transverse) and 9 % with 2.3 mm
+(longitudinal) at 190 and 250 mbar, independent of the drift distance (HIgS 2022 data, after subtracting the flat
+noise). A halo sub-charge has the width sqrt(D^2 d + haloSigma^2) before the strip response. With the halo the hits
+are split into `driftSubCharges` sub-charges also when the drift diffusion is off; without it no extra random numbers
+are drawn (same events as before for a given seed).
+
+## TPCNoiseGenerator
+
+Adds the electronic noise to the digitized event (`tpcPEvt`; the true hits per track, `trackPEvt`, stay
+noise-free). For every channel of the geometry and every time cell in [`minSignalCell`, `maxSignalCell`]:
+
+noise(cell) = offset + sum_{k=-K..K} noiseKernel[|k|] w(cell + k),
+
+with w ~ N(0, 1) independent per channel and cell (white noise filtered by a symmetric FIR kernel of K + 1 taps)
+and offset ~ N(0, `noiseOffsetSigma`) constant per channel and event. The total variance is
+`noiseOffsetSigma`^2 + sum_k noiseKernel[|k|]^2.
+```json
+"TPCNoiseGenerator": {
+  "noiseOffsetSigma": 2.95,
+  "noiseKernel": [4.568, 2.427, 1.709, ...],
+  "noiseScaleUVW": [1.06, 0.98, 0.99],
+  "noiseCommonSigma": 0,
+  "minSignalCell": 5,
+  "maxSignalCell": 506
+}
+```
+* `"noiseKernel"` - list of `float` [ADC], mandatory, kernel taps h[0], h[1], ..., h[K]
+* `"noiseOffsetSigma"` - `float` [ADC], optional (default 0), per channel and event offset
+* `"noiseScaleUVW"` - list of three `float`, optional (default 1, 1, 1), factors multiplying the noise of the U, V
+  and W channels (all parts of the noise)
+* `"noiseCommonSigma"` - `float` [ADC], optional (default 0), noise common to all channels of one direction and
+  section (per cell, filtered with the same kernel)
+* `"minSignalCell"`, `"maxSignalCell"` - `int`, optional (default 5, 506 as the pedestal settings of the GRAW
+  source), time cells that get noise
+
+HIgS 2022 data (4 Dec 2026), pedestal-subtracted cells far from any signal: Gaussian, sigma = 7.1 / 7.1 / 6.7 ADC
+with offsets of 3.0 / 2.9 / 1.9 ADC at 130 / 190 / 250 mbar (run-dependent shaping: correlation 0.88 / 0.88 / 0.70
+between neighbouring cells); the U channels are about 6 % noisier than V and W (noiseScaleUVW); the sections of a
+strip number are independent (correlation < 0.01), so the merged projection sees sigma * sqrt(number of sections);
+weak correlation between strips (about 0.05, not modelled). The kernel is the
+frequency-domain square root of the measured autocovariance (without the offset). Each event gets noise in about
+0.5 M cells: the output files of `EventFileExporter` grow to about 4.5 MB per event.
 
 ## Track3DBuilder
 

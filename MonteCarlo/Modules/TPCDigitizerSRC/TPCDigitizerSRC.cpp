@@ -58,6 +58,13 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Init(boost::property_tree::ptree conf
     if(config.get_optional<std::string>("driftZRef")) throw std::runtime_error("TPCDigitizerSRC: driftZRef is obsolete, the drift distance is taken from the GEM plane (driftGEMZ)");
     driftSubCharges = config.get_optional<std::string>("driftSubCharges") ? ConfigManager::getScalar<int>(config, "driftSubCharges") : 10;
     if(driftDiffusionT<0 || driftDiffusionL<0 || driftSubCharges<1) throw std::runtime_error("TPCDigitizerSRC: invalid drift diffusion settings");
+    auto optional = [&config](const std::string &key) {
+        return config.get_optional<std::string>(key) ? ConfigManager::getScalar<double>(config, key) : 0.0;
+    };
+    haloFractionT = optional("haloFractionT"); haloSigmaT = optional("haloSigmaT");
+    haloFractionL = optional("haloFractionL"); haloSigmaL = optional("haloSigmaL");
+    if(haloFractionT<0 || haloFractionT>1 || haloFractionL<0 || haloFractionL>1 || haloSigmaT<0 || haloSigmaL<0)
+        throw std::runtime_error("TPCDigitizerSRC: invalid halo settings");
     return fwk::VModule::eSuccess;
 }
 
@@ -95,10 +102,15 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Process(ModuleExchangeSpace &event) {
             if (isIn) {
 	      const double drift = std::max(0.0, pos.Z() - triggerShiftZ - driftGEMZ) / 10.0; // [cm] physical drift distance
 	      const double sT = driftDiffusionT * std::sqrt(drift), sL = driftDiffusionL * std::sqrt(drift);
-	      if (sT > 0 || sL > 0) {
+	      const bool haloT = haloFractionT > 0 && haloSigmaT > 0, haloL = haloFractionL > 0 && haloSigmaL > 0;
+	      if (sT > 0 || sL > 0 || haloT || haloL) {
 		const double q = edep * MeVToChargeScale / driftSubCharges;
+		const double hT = std::sqrt(sT * sT + haloSigmaT * haloSigmaT), hL = std::sqrt(sL * sL + haloSigmaL * haloSigmaL);
 		for (int i = 0; i < driftSubCharges; i++) {
-		  TVector3 p(gRandom->Gaus(pos.X(), sT), gRandom->Gaus(pos.Y(), sT), gRandom->Gaus(pos.Z(), sL));
+		  // halo: no random numbers drawn when disabled (same events as before for a given seed)
+		  const double wL = (haloL && gRandom->Uniform() < haloFractionL) ? hL : sL;
+		  const double wT = (haloT && gRandom->Uniform() < haloFractionT) ? hT : sT;
+		  TVector3 p(gRandom->Gaus(pos.X(), wT), gRandom->Gaus(pos.Y(), wT), gRandom->Gaus(pos.Z(), wL));
 		  calculator->addCharge(p, q, currentPEventTPC);
 		  if(enableSimHitsPerTrack) calculator->addCharge(p, q, trackPEventTPC);
 		}

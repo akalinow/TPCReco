@@ -42,6 +42,12 @@ private:
     double driftDiffusionL{0}; // [mm/sqrt(cm)] longitudinal (Z)
     double driftGEMZ{0};       // [mm] z_true of the GEM plane, default: geometry drift cage Zmin (closest to the readout)
     int driftSubCharges{10};
+    // optional halo (default off): each sub-charge is, with probability haloFractionT (haloFractionL), displaced in
+    // addition by a Gaussian of haloSigmaT (haloSigmaL) [mm] in X and Y (in Z), independent of the drift distance.
+    // Describes the wide component of the measured charge profiles (about 7-8 % of the charge, total width ~2.2 mm
+    // at 190 and 250 mbar, 3 Dec 2026), not explained by diffusion.
+    double haloFractionT{0}, haloSigmaT{0};
+    double haloFractionL{0}, haloSigmaL{0};
 
     REGISTER_MODULE(TPCDigitizerSRC)
 };
