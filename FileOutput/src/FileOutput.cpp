@@ -122,14 +122,14 @@ void FileOutput::close(){
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
-void FileOutput::update(std::shared_ptr<EventSourceBase> aEventSource) {
+void FileOutput::update(std::shared_ptr<EventSourceBase> aEventSource, const Track3D *aRecoEvent) {
 
   *myPEventPtr = *aEventSource->getCurrentPEvent();
   *myEventInfoPtr = aEventSource->getCurrentEvent()->GetEventInfo();
-  *myRecoEventPtr = aEventSource->getRecoEvent();
+  *myRecoEventPtr = aRecoEvent ? *aRecoEvent : aEventSource->getRecoEvent();
   auto mcEventSource = std::dynamic_pointer_cast<EventSourceMC>(aEventSource);
   if(mcEventSource) *mySimEventPtr = mcEventSource->getGeneratedTrack();
-  else *mySimEventPtr = aEventSource->getRecoEvent(); //Hack by AK to avoid troubles in ROOT->Python step
+  else *mySimEventPtr = *myRecoEventPtr; //Hack by AK to avoid troubles in ROOT->Python step
 
   //HACKS. Move to configuration
   double margin = 5; //[mm] margin from the drift cage limits to define fiducial volume

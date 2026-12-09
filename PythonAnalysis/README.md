@@ -29,6 +29,34 @@ Real data, e.g. one chunk of GRAW files (one file per AsAd board):
    --output.fileName RecoEvent_2022-08-25T08-35-49_0000.root
 ```
 
+A data set JSON (the data sets of `tpcWebGUI`: a run, or an event list with its settings, e.g.
+`Analysis/python/HIgS_2026_runs/*.json` made by `makeRunList.py`) gives the input and the
+`conditions`, `pedestal`, `hitFilter`, `beamParameters` settings. The events of an event list are read
+chunk by chunk from the GRAW files in `input.eventListDataPath`; the output is
+`<output.fileName>_<data set name>.root` when `output.fileName` has no `.root` suffix
+(`config_GRAW2ROOT_Data.json` sets a full name, and an event filter for two prong events):
+
+```Bash
+<build>/bin/tpcGRAW2ROOT <build>/config/config_GRAW2ROOT_Data.json --output.mlTree true \
+   --input.dataSet /path/to/HIgS_2026_8.26MeV.json --output.fileName MLData
+```
+
+`--input.eventList` with `--input.eventListDataPath` (and without `--input.dataFile`) works the same
+without a data set.
+
+Tracks from a file instead of the automatic reconstruction, e.g. the tracks clicked in `tpcWebGUI`
+(its output `TPCReco_*.root`), with `--input.recoEventFile`: only the events with a track in that file
+are written, the last entry of an event stored more than once; the `eventFilter` is switched off.
+The hits are read from the GRAW files:
+of the data set or event list, or, without them, the events of the file are looked up in
+`input.eventListDataPath`:
+
+```Bash
+<build>/bin/tpcGRAW2ROOT <build>/config/config_GRAW2ROOT_Data.json --output.mlTree true \
+   --input.dataSet /path/to/HIgS_2026_8.26MeV.json --input.recoEventFile TPCReco_clicked.root \
+   --output.fileName MLData_clicked
+```
+
 The output file contains two trees with the same events:
 * `TPCData`: `EventInfo`, `Event` (PEventTPC), `SimEvent`, `RecoEvent` objects,
 * `MLData`: one entry per event, plain numeric branches only (readable by uproot without custom models):

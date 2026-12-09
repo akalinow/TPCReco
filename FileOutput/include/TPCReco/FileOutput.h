@@ -31,7 +31,10 @@ public:
 
   void setRecoEvent(const Track3D & aRecTrack);
 
-  void update(std::shared_ptr<EventSourceBase> aEventSource);
+  // Fill TPCData (and MLData) with the current event of aEventSource and its reconstructed
+  // track, or with aRecoEvent when given (e.g. a track read from a file, input.recoEventFile).
+  // Event selection: see the PythonAnalysis README.
+  void update(std::shared_ptr<EventSourceBase> aEventSource, const Track3D *aRecoEvent = nullptr);
 
   void update(const eventraw::EventInfo & aEventInfoPtr,
               const Track3D & aRecoEventPtr);

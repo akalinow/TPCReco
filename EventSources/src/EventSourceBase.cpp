@@ -43,6 +43,7 @@ void EventSourceBase::loadGeometry(const std::string & fileName){
 void EventSourceBase::setTrackBuilder(std::shared_ptr<TrackBuilder> aTkBuilderPtr){
 
   myTkBuilderPtr = aTkBuilderPtr;
+  if(!myTkBuilderPtr) return; // no reconstruction (e.g. tracks read from a file)
   myTkBuilderPtr->setGeometry(myGeometryPtr);
   myTkBuilderPtr->setEvent(myCurrentEvent);
 } 
