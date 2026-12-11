@@ -1,0 +1,47 @@
+[
+    {
+        "metaData": {
+            "runStartZCoBo": "str",
+            "timeStamp": "str",
+            "firstChunk": "int",
+            "lastChunk": "int",
+            "fluxDaqRun": "str",
+            "mollySpectrumIncluded": "num",
+            "zeroDegreeHPGeFile": "str",
+            "runType": "str"
+        },
+        "averageDaqRates": {
+            "spadRate": "num",
+            "zCoBoEventsPerRun": "num",
+            "zCoBoInputRate": "num"
+        },
+        "beam": {
+            "beamStatus": "str",
+            "gammaEnergy": "num",
+            "ringCurrent": "num",
+            "ringEnergy": "num",
+            "upstreamCopperAtten": "num",
+            "downstreamCopperAtten": "num",
+            "gammaBeamIntensity": "num"
+        },
+        "getNIMSettings": {
+            "externalTRGthr": "num",
+            "samplingRate": "num",
+            "trgDelay": "num",
+            "adcRange": "num",
+            "shapingTime": "num",
+            "multiGrawMode": "str"
+        },
+        "conditions": {
+            "presetNumber": "num",
+            "gem": "num",
+            "tr1": "num",
+            "tr23": "num",
+            "driftV": "num",
+            "sum": "num",
+            "m2MKS910": "num",
+            "m3MKS910": "num",
+            "tRpi": "num"
+        }
+    }
+]

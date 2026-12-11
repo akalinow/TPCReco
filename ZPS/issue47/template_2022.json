@@ -1,0 +1,48 @@
+[
+    {
+        "metaData": {
+            "runStartZCoBo": "str",
+            "timeStamp": "str",
+            "firstChunk": "int",
+            "lastChunk": "int",
+            "tukan": "str",
+            "caen": "str",
+            "mesytec": "str",
+            "activationTarget": "num",
+            "runType": "str"
+        },
+        "averageDaqRates": {
+            "zCoBoEventsPerRun": "num",
+            "zCoBoWriteRate": "num_or_str",
+            "caenInputRate": "num_or_str",
+            "tukanRate": "num_or_str",
+            "mesytecRate": "num_or_str"
+        },
+        "beam": {
+            "beamStatus": "str",
+            "gammaEnergy": "num",
+            "ringCurrent": "num",
+            "ringEnergy": "num",
+            "inBeamCopperAtten": "num_or_str",
+            "gammaRate": "num"
+        },
+        "getNIMSettings": {
+            "externalTRGthr": "num",
+            "samplingRate": "num",
+            "trgDelay": "num",
+            "adcRange": "num",
+            "shapingTime": "num",
+            "multiGrawMode": "str"
+        },
+        "conditions": {
+            "presetNumber": "num",
+            "gem": "num",
+            "tr": "num",
+            "driftV": "num",
+            "sum": "num",
+            "pbMKS626C": "num",
+            "p6CMR361": "num",
+            "tRpi": "num"
+        }
+    }
+]
