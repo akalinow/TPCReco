@@ -1458,7 +1458,8 @@ crow::json::wvalue WebGUIController::makeChargeProfilePanel(const Track3D & aTra
     auto curve = [&dEdx](){
       std::vector<double> cx, cy;
       double xMin = dEdx.GetXmin(), xMax = dEdx.GetXmax();
-      int nPoints = std::max(100, std::min(4000, int((xMax-xMin)*10)));
+      // smooth model curve: 0.5 mm steps, at most 600 points (was 0.1 mm / 4000: ~200 kB of JSON per view)
+      int nPoints = std::max(100, std::min(600, int((xMax-xMin)*2)));
       for(int i=0;i<=nPoints;++i){
         double xx = xMin + (xMax-xMin)*i/nPoints;
         cx.push_back(xx);
