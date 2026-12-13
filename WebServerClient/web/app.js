@@ -543,6 +543,7 @@ function updateControls(status) {
   $('btnAddSegment').title = status.reco.mode === '3prong'
     ? 'Click to add a track: two points on the track, each set by coordinates on two projections. The vertex is calculated from the track lines'
     : 'Click to add segments end point. All segments share a common vertex - the starting point of the first segment. Each point is set by coordinates on two projections';
+  $('btnAddSegment').title += ' [A]';
   for (const radio of document.querySelectorAll('input[name="recoMode"]')) {
     radio.checked = radio.value === status.reco.mode;
     radio.disabled = !status.flags.recoMode;
@@ -676,6 +677,75 @@ function installControls() {
   $('btnClearTrack').onclick = () => sendCommand('recoClearTrack');
 
   installOpenDialog();
+  installShortcuts();
+}
+
+// ---------------------------------------------------------------- keyboard shortcuts
+
+const SHORTCUTS = [
+  ['Enter', 'fit the clicked points; when fitted: next event & save'],
+  ['Shift+Enter', 'fit (if needed) and next event & save at once'],
+  ['F', 'fit segments'], ['C', 'clear track'], ['A', 'add segment / track'],
+  ['→ or N', 'next event & save'], ['← or P', 'previous event'],
+  ['M', 'manual reconstruction on / off'], ['2 / 3', '2-prong / 3-prong mode'], ['?', 'this list'],
+];
+
+function showShortcuts() {
+  alertText(`Keyboard shortcuts (not while typing in a box):\n\n${SHORTCUTS.map(([k, t]) => `${k}: ${t}`).join('\n')}`);
+}
+
+function alertText(text) { showMessage(text.replace(/\n+/g, ' | ')); }
+
+/** clicks a button / checkbox as the mouse would (disabled controls do nothing) */
+function press(id) {
+  const element = $(id);
+  if (element && !element.disabled) element.click();
+}
+
+async function fitThenNext() {
+  const reco = state.view?.status?.reco;
+  if (reco?.pendingPoints) {
+    if (!reco.fitEnabled) { showMessage('The clicked points cannot be fitted yet (a segment is not complete).'); return; }
+    if (!await sendCommand('recoFit')) return;
+  }
+  press('btnNext');
+}
+
+function installShortcuts() {
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target && (target.tagName === 'INPUT' && !['checkbox', 'radio'].includes(target.type) || target.tagName === 'TEXTAREA'
+        || target.tagName === 'SELECT' || target.isContentEditable)) return;
+    if (document.querySelector('dialog[open]')) return;
+    const reco = state.view?.status?.reco;
+    const recoOn = $('chkRecoMode')?.checked;
+    let handled = true;
+    switch (event.key) {
+      case 'Enter':
+        if (event.shiftKey) fitThenNext();
+        else if (recoOn && reco?.pendingPoints) press('btnFitSegments');
+        else press('btnNext');
+        break;
+      case 'f': case 'F': press('btnFitSegments'); break;
+      case 'c': case 'C': press('btnClearTrack'); break;
+      case 'a': case 'A': press('btnAddSegment'); break;
+      case 'ArrowRight': case 'n': case 'N': press('btnNext'); break;
+      case 'ArrowLeft': case 'p': case 'P': press('btnPrevious'); break;
+      case 'm': case 'M': press('chkRecoMode'); break;
+      case '2': document.querySelector('input[name="recoMode"][value="2prong"]')?.click(); break;
+      case '3': document.querySelector('input[name="recoMode"][value="3prong"]')?.click(); break;
+      case '?': showShortcuts(); break;
+      default: handled = false;
+    }
+    if (handled) { event.preventDefault(); target?.blur?.(); }
+  });
+  // the shortcuts in the tooltips of the buttons
+  const tip = { btnFitSegments: 'F / Enter', btnClearTrack: 'C', btnNext: '→ / N / Enter', btnPrevious: '← / P' };
+  for (const [id, keys] of Object.entries(tip)) {
+    const element = $(id);
+    if (element) element.title = `${element.title ? `${element.title} ` : ''}[${keys}]`;
+  }
 }
 
 // ---------------------------------------------------------------- manual reco help
