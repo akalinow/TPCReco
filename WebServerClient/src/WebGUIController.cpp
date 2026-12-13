@@ -34,6 +34,8 @@
 #include "TPCReco/colorText.h"
 
 #include "TPCReco/WebGUIController.h"
+#include <cstdint>
+#include <cstdio>
 
 using crow::json::wvalue;
 using definitions::projection_type;
@@ -1027,8 +1029,10 @@ crow::json::wvalue WebGUIController::getStatus() const {
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
-crow::json::wvalue WebGUIController::getView() const {
+crow::json::wvalue WebGUIController::getView(const std::set<std::string> & knownHeatmapKeys) const {
 
+  myKnownHeatmapKeys = knownHeatmapKeys;
+  struct ClearKeys { const WebGUIController * c; ~ClearKeys(){ c->myKnownHeatmapKeys.clear(); } } aClear{this};
   wvalue view;
   view["status"] = getStatus();
   if(!myEventSource || !myEventSource->numberOfEvents()){
@@ -1079,6 +1083,22 @@ crow::json::wvalue WebGUIController::makeHeatmapPanel(const TH1 & aHisto, bool z
 
   const TAxis * xAxis = aHisto.GetXaxis();
   const TAxis * yAxis = aHisto.GetYaxis();
+  // content key (FNV-1a 64 of the binning and the bin contents): the browser keeps the heatmaps it has and
+  // sends their keys; a heatmap it already has is not sent again (clicks and fits do not change it)
+  std::uint64_t hash = 1469598103934665603ULL;
+  auto mix = [&hash](const void * data, std::size_t size){
+    const unsigned char * bytes = static_cast<const unsigned char *>(data);
+    for(std::size_t i=0;i<size;++i){ hash ^= bytes[i]; hash *= 1099511628211ULL; }
+  };
+  const int nx = xAxis->GetNbins(), ny = yAxis->GetNbins();
+  const double edges[4] = {xAxis->GetXmin(), xAxis->GetXmax(), yAxis->GetXmin(), yAxis->GetXmax()};
+  mix(&nx, sizeof(nx)); mix(&ny, sizeof(ny)); mix(edges, sizeof(edges)); mix(&zeroIsEmpty, sizeof(zeroIsEmpty));
+  for(int iy=1;iy<=ny;++iy) for(int ix=1;ix<=nx;++ix){ double value = aHisto.GetBinContent(ix, iy); mix(&value, sizeof(value)); }
+  char key[17];
+  std::snprintf(key, sizeof(key), "%016llx", static_cast<unsigned long long>(hash));
+  aPanel["zKey"] = std::string(key);
+  if(myKnownHeatmapKeys.count(key)) aPanel["zSame"] = true;
+  else {
   std::vector<double> x, y;
   for(int ix=1;ix<=xAxis->GetNbins();++ix) x.push_back(xAxis->GetBinCenter(ix));
   for(int iy=1;iy<=yAxis->GetNbins();++iy) y.push_back(yAxis->GetBinCenter(iy));
@@ -1098,6 +1118,7 @@ crow::json::wvalue WebGUIController::makeHeatmapPanel(const TH1 & aHisto, bool z
     z.push_back(toValue(std::move(row)));
   }
   aPanel["z"] = std::move(z);
+  }
 
   int x1 = 1, x2 = xAxis->GetNbins(), y1 = 1, y2 = yAxis->GetNbins();
   if(isAutozoomOn && allowAutozoom){

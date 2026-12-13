@@ -19,7 +19,33 @@ const state = {
   cursorFrame: null,
   drag: null,          // clicked point being dragged
   stopped: false,      // the server was stopped with the Exit button
+  heatmaps: new Map(), // zKey -> {x, y, z} of the heatmaps received: the server does not send them again
 };
+
+const HEATMAP_CACHE_SIZE = 24;
+
+/** keys of the heatmaps this browser has (sent with every request) */
+function knownHeatmapKeys() {
+  return Array.from(state.heatmaps.keys());
+}
+
+/** heatmaps with zSame get their data from the cache; new ones are stored. false: a key is missing */
+function resolveHeatmaps(view) {
+  for (const panel of view.panels || []) {
+    if (panel.kind !== 'heatmap' || !panel.zKey) continue;
+    if (panel.zSame) {
+      const cached = state.heatmaps.get(panel.zKey);
+      if (!cached) return false;
+      Object.assign(panel, cached);
+      state.heatmaps.delete(panel.zKey); // most recently used last
+      state.heatmaps.set(panel.zKey, cached);
+    } else {
+      state.heatmaps.set(panel.zKey, { x: panel.x, y: panel.y, z: panel.z });
+      while (state.heatmaps.size > HEATMAP_CACHE_SIZE) state.heatmaps.delete(state.heatmaps.keys().next().value);
+    }
+  }
+  return true;
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,12 +71,15 @@ async function runCommand(cmd, args) {
     const response = await fetch('api/command', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd, ...args }),
+      body: JSON.stringify({ cmd, ...args, known: knownHeatmapKeys() }),
     });
     if (response.status === 401) throw new Error('access denied (access token missing or wrong)');
     const reply = await response.json();
     showMessage(reply.ok ? '' : reply.error);
-    if (reply.view) render(reply.view);
+    if (reply.view) {
+      if (resolveHeatmaps(reply.view)) render(reply.view);
+      else await refreshView(true); // a heatmap left the cache meanwhile: get everything
+    }
     return reply.ok;
   } catch (error) {
     showMessage(`Command "${cmd}" failed: ${error.message}`);
@@ -61,9 +90,12 @@ async function runCommand(cmd, args) {
   }
 }
 
-async function refreshView() {
+async function refreshView(full = false) {
   try {
-    render(await getJSON('api/view'));
+    const keys = full ? [] : knownHeatmapKeys();
+    const view = await getJSON(keys.length ? `api/view?known=${keys.join(',')}` : 'api/view');
+    if (!resolveHeatmaps(view)) return refreshView(true);
+    render(view);
   } catch (error) {
     showMessage(error.message);
   }
@@ -169,10 +201,18 @@ function renderPanels(panels, status) {
   panels.forEach((panel, index) => renderPanel(divs[index], panel, index, status));
 }
 
+// log10 of a heatmap, computed once per z array (the same array is reused while the event is shown)
+const logCache = new WeakMap();
+
 function heatmapTrace(panel) {
   let z = panel.z;
   const colorbar = { title: { text: latex(panel.zTitle), side: 'right' }, thickness: 12 };
-  if (panel.logZ) {
+  if (panel.logZ && logCache.has(panel.z)) {
+    const cached = logCache.get(panel.z);
+    z = cached.z;
+    colorbar.tickvals = cached.tickvals;
+    colorbar.ticktext = cached.ticktext;
+  } else if (panel.logZ) {
     let max = -Infinity;
     z = z.map((row) => row.map((v) => {
       if (v === null || v <= 0) return null;
@@ -186,6 +226,7 @@ function heatmapTrace(panel) {
       colorbar.tickvals = ticks;
       colorbar.ticktext = ticks.map((k) => (k < 4 ? String(10 ** k) : `10<sup>${k}</sup>`));
     }
+    logCache.set(panel.z, { z, tickvals: colorbar.tickvals, ticktext: colorbar.ticktext });
   }
   return {
     type: 'heatmap', x: panel.x, y: panel.y, z,

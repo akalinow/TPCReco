@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <set>
 #include <utility>
 
 #include <boost/property_tree/ptree.hpp>
@@ -37,7 +38,9 @@ public:
   crow::json::wvalue getStatus() const;
 
   /// Plot panels of the current event (and the 3D view in devel mode).
-  crow::json::wvalue getView() const;
+  /// The whole view. Heatmaps whose content key (zKey) is in knownHeatmapKeys (sent by the browser, which
+  /// keeps them) are sent without x / y / z ("zSame": true), so a click returns kilobytes, not megabytes.
+  crow::json::wvalue getView(const std::set<std::string> & knownHeatmapKeys = {}) const;
 
   /// Executes a command {"cmd": name, ...}. Returns an empty string on success,
   /// an error message otherwise.
@@ -118,6 +121,7 @@ private:
   std::vector<crow::json::wvalue> makeDevelPanels() const;
   std::vector<crow::json::wvalue> makeTechnicalPanels() const;
   struct PanelOverlay;
+  mutable std::set<std::string> myKnownHeatmapKeys; ///< set by getView for the panel makers
   crow::json::wvalue makeHeatmapPanel(const TH1 & aHisto, bool zeroIsEmpty, bool withFrameColor,
                                       bool allowAutozoom=true) const;
   crow::json::wvalue makeHist1DPanel(const TH1 & aHisto) const;

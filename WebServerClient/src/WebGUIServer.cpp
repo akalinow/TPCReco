@@ -231,8 +231,15 @@ void WebGUIServer::Impl::setupRoutes(){
 
   route("/api/view")([this, denied](const crow::request & req){
     if(!isAuthorized(req)) return denied();
+    // heatmaps the browser already has: their keys, comma separated (?known=...)
+    std::set<std::string> known;
+    if(const char * value = req.url_params.get("known")){
+      std::stringstream aStream(value);
+      std::string item;
+      while(std::getline(aStream, item, ',')) if(!item.empty()) known.insert(item);
+    }
     std::lock_guard<std::mutex> lock(controllerMutex);
-    return crow::response(controller.getView());
+    return crow::response(controller.getView(known));
   });
 
   route("/api/datasets")([this, denied](const crow::request & req){
@@ -271,7 +278,11 @@ void WebGUIServer::Impl::setupRoutes(){
       }
       reply["ok"] = error.empty();
       reply["error"] = error;
-      reply["view"] = controller.getView();
+      std::set<std::string> known; // heatmaps the browser already has (command field "known": [keys])
+      if(command.has("known") && command["known"].t()==crow::json::type::List){
+        for(const auto & item: command["known"]) known.insert(item.s());
+      }
+      reply["view"] = controller.getView(known);
     }
     if(error.empty()) notifyClients(); // keep other browsers in sync
     return crow::response(reply);
