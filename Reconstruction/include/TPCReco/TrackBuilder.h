@@ -264,6 +264,7 @@ private:
   std::vector<double> phiPitchDirection;
 
   bool myHistoInitialized;
+  bool useMLSeed{true}, useMLConstraint{true};   ///< reconstruction.mlSeed, reconstruction.mlVertexConstraint
   int nAccumulatorRhoBins, nAccumulatorPhiBins;
   std::shared_ptr<TensorflowModel> myMLTrackBuilder;
 

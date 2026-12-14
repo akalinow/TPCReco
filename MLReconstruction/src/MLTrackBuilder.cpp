@@ -15,6 +15,9 @@ TensorflowModel::~TensorflowModel(){}
 TensorflowModel::TensorflowModel(const boost::property_tree::ptree& aConfig)
     : graph(nullptr), session(nullptr), myConfig(aConfig), output_lenght(1)
 {
+    myLogPoints = myConfig.get<bool>("reconstruction.mlLogPoints", false);
+    const std::string hf = myConfig.get<std::string>("output.mlHitFilter", "threshold");
+    myHitFilter = hf=="none" ? filter_type::none : hf=="fraction" ? filter_type::fraction : filter_type::threshold;
     const std::string model_path = myConfig.get<std::string>("reconstruction.tfModelPath");
     const char* model_path_cstr = model_path.c_str();
 
@@ -51,7 +54,8 @@ TensorflowModel::TensorflowModel(const boost::property_tree::ptree& aConfig)
     }
 
     // Initialize the output operation.
-    TF_Operation* output_op = TF_GraphOperationByName(graph, "StatefulPartitionedCall_1");
+    const std::string outName = myConfig.get<std::string>("reconstruction.tfOutputOp", "StatefulPartitionedCall_1");
+    TF_Operation* output_op = TF_GraphOperationByName(graph, outName.c_str());
     output = TF_Output{output_op, 0};
     if (output.oper == nullptr) {
         std::cerr << "Can't init output_op" << std::endl;
@@ -67,7 +71,7 @@ void TensorflowModel::fillMLInput(std::shared_ptr<EventTPC> eventTPC){
     double max = 1.0;
     for(int iDir=definitions::projection_type::DIR_U;iDir<=definitions::projection_type::DIR_W;++iDir){
       std::shared_ptr<TH2D> hRawHits = eventTPC->get2DProjection(get2DProjectionType(iDir),
-							   filter_type::none, scale_type::raw);
+							   myHitFilter, scale_type::raw);
 
         max = std::max(max, hRawHits->GetMaximum());
         rawHits.push_back(hRawHits); 
@@ -79,7 +83,7 @@ void TensorflowModel::fillMLInput(std::shared_ptr<EventTPC> eventTPC){
              for(int iBinX = 1; iBinX <= inputDim[2]; ++iBinX){
                 for(const auto& hRawHits : rawHits){
                 if (iBinY >= 1 && iBinX <= hRawHits->GetNbinsX() && iBinY <= hRawHits->GetNbinsY()){
-                    val = hRawHits->GetBinContent(iBinX, iBinY) / max;
+                    val = std::max(0.0, hRawHits->GetBinContent(iBinX, iBinY)) / max;
                 }
                 else val = 0.0;
                 inputVec[index++] = val;
@@ -122,6 +126,8 @@ void TensorflowModel::convertOutput(){
     aAlphaEnd.SetXYZ(outputVec[1], outputVec[4], outputVec[7]+offset);
     aCarbonEnd.SetXYZ(outputVec[2], outputVec[5], outputVec[8]+offset);
 
+    if(myLogPoints) std::cout<<"MLHOOK "<<aVertex.X()<<" "<<aVertex.Y()<<" "<<aVertex.Z()<<" "<<aAlphaEnd.X()<<" "<<aAlphaEnd.Y()<<" "<<aAlphaEnd.Z()
+             <<" "<<aCarbonEnd.X()<<" "<<aCarbonEnd.Y()<<" "<<aCarbonEnd.Z()<<std::endl;
     aTangent = (aAlphaEnd - aVertex).Unit();
     aBias = aVertex;
 }

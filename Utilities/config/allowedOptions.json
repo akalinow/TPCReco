@@ -664,6 +664,30 @@
         "defaultValue" : 0.1,
         "description" : "Relative margin of the carbon range around the value from the physics constraint (dEdxPhysicsConstraint).\nType: float"
     },
+    "tfOutputOp":{
+        "group":"reconstruction",
+        "type" : "string",
+        "defaultValue" : "StatefulPartitionedCall_1",
+        "description" : "Name of the output operation of the TensorFlow SavedModel graph.\nType: string"
+    },
+    "mlLogPoints":{
+        "group":"reconstruction",
+        "type" : "bool",
+        "defaultValue" : false,
+        "description" : "Print one MLHOOK line per ML call: vertex, alpha end and carbon end in mm.\nType: bool"
+    },
+    "mlSeed":{
+        "group":"reconstruction",
+        "type" : "bool",
+        "defaultValue" : true,
+        "description" : "Use the ML vertex -> alpha end direction as the 3D line seed when an ML model is loaded.\nType: bool"
+    },
+    "mlVertexConstraint":{
+        "group":"reconstruction",
+        "type" : "bool",
+        "defaultValue" : true,
+        "description" : "Use the ML carbon length as the vertex constraint of the dE/dx fit when an ML model is loaded.\nType: bool"
+    },
     "inputDim":{
         "group":"reconstruction",
         "type" : "vector<int>",

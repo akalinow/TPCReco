@@ -7,6 +7,7 @@
 #include <boost/property_tree/ptree.hpp>
 
 #include <TVector3.h>
+#include "TPCReco/CommonDefinitions.h"
 
 class EventTPC;
 class TrackSegment3D;
@@ -50,6 +51,8 @@ private:
 
     TVector3 aVertex, aAlphaEnd, aCarbonEnd;
     TVector3 aBias, aTangent;
+    filter_type myHitFilter{filter_type::threshold};
+    bool myLogPoints{false};
 };
 
 #endif // TENSORFLOWMODEL_H
