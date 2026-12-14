@@ -31,6 +31,7 @@
 #include "TPCReco/GUI_commons.h"
 #include "TPCReco/ResourcePath.h"
 #include "TPCReco/Track3D.h"
+#include "TPCReco/TrackSegment3D.h"
 #include "TPCReco/TrackBuilder.h"
 #include "TPCReco/colorText.h"
 
@@ -173,6 +174,7 @@ WebGUIController::WebGUIController(const boost::property_tree::ptree & aConfig){
       if(error.size()) std::cerr<<KRED<<"WebGUIController: "<<RST<<error<<std::endl;
     }
   }
+  loadMLPoints();
 
   eventLoaded();
 }
@@ -281,10 +283,22 @@ std::string WebGUIController::openDataSet(const std::string & jsonPath){
     else path = relativeTo(path);
     aConfig.put("input."+key, path);
   }
+  // network points of the data set (display.mlPointsFile, path relative to the data set); none: no markers
+  const std::string mlPointsFile = aDataSet.get<std::string>("display.mlPointsFile", "");
+  aConfig.put("display.mlPointsFile", relativeTo(mlPointsFile));
   for(const std::string group: {"conditions", "pedestal", "hitFilter", "beamParameters"}){
     auto aGroup = aDataSet.get_child_optional(group);
     if(!aGroup) continue;
     for(const auto & item: *aGroup) aConfig.put(group+"."+item.first, item.second.data());
+  }
+  // reconstruction settings of the data set, e.g. the ML model of its pressure and beam energy (tfModelPath,
+  // relative to the data set, inputDim, outputDim, ...): whole subtrees, as some hold arrays. The event source,
+  // and with it the TrackBuilder and its model, is made again below; none: the start-up settings.
+  if(auto aGroup = aDataSet.get_child_optional("reconstruction")){
+    for(const auto & item: *aGroup){
+      if(item.first=="tfModelPath") aConfig.put("reconstruction.tfModelPath", relativeTo(item.second.data()));
+      else aConfig.put_child("reconstruction."+item.first, item.second);
+    }
   }
   const std::string name = aDataSet.get<std::string>("name", fs::path(jsonPath).stem().string());
   const std::string eventListFile = aDataSet.get<std::string>("input.eventList", "").empty() ? "" :
@@ -763,6 +777,7 @@ std::string WebGUIController::replaceEventSource(boost::property_tree::ptree & a
   myRecoTool->setGeometry(myEventSource->getGeometry());
   myClickedTrack.reset();
   mySavedTrack.reset();
+  loadMLPoints();
   return "";
 }
 /////////////////////////////////////////////////////////
@@ -1178,6 +1193,64 @@ void WebGUIController::addTrackProjection(PanelOverlay & ov, int strip_dir,
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
+void WebGUIController::loadMLPoints(){
+
+  myMLPoints.clear();
+  const std::string fileName = myConfig.get<std::string>("display.mlPointsFile", "");
+  if(fileName.empty()) return;
+  std::ifstream aFile(fileName);
+  if(!aFile){
+    std::cerr<<KRED<<"WebGUIController: "<<RST<<"cannot read display.mlPointsFile "<<fileName<<std::endl;
+    return;
+  }
+  // one event per line: runId eventId x y z (vertex) x y z (end 1) ... [mm]; '#': comment
+  std::string aLine;
+  while(std::getline(aFile, aLine)){
+    if(aLine.empty() || aLine[0]=='#') continue;
+    std::istringstream aStream(aLine);
+    long runId, eventId;
+    if(!(aStream>>runId>>eventId)) continue;
+    std::vector<TVector3> points;
+    double x, y, z;
+    while(aStream>>x>>y>>z) points.emplace_back(x, y, z);
+    if(points.size()>=2) myMLPoints[{runId, eventId}] = points;
+  }
+  std::cout<<KBLU<<"WebGUIController: "<<RST<<"network points of "<<myMLPoints.size()
+           <<" events from "<<fileName<<std::endl;
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
+void WebGUIController::addMLPointsOverlay(PanelOverlay & ov, int strip_dir) const {
+
+  if(myMLPoints.empty() || !myEventSource || !myEventSource->getCurrentEvent()) return;
+  const long runId = myEventSource->getCurrentEvent()->GetEventInfo().GetRunId();
+  const long eventId = myEventSource->currentEventId();
+  auto aItem = myMLPoints.find({runId, eventId});
+  if(aItem==myMLPoints.end()) return;
+  const auto & points = aItem->second;
+  // projection of vertex -> end on the strip direction, as for the reconstructed segments
+  std::vector<double> ex, ey;
+  double vx = 0, vy = 0;
+  for(std::size_t iEnd=1;iEnd<points.size();++iEnd){
+    TrackSegment3D aSegment;
+    aSegment.setGeometry(myEventSource->getGeometry());
+    aSegment.setStartEnd(points.front(), points.at(iEnd));
+    const TrackSegment2D & aProjection = aSegment.get2DProjection(strip_dir, 0, aSegment.getLength());
+    vx = aProjection.getStart().X();
+    vy = aProjection.getStart().Y();
+    ex.push_back(aProjection.getEnd().X());
+    ey.push_back(aProjection.getEnd().Y());
+    ov.lines.push_back(line({vx, ex.back()}, {vy, ey.back()}, "#ff00ff", 2, "dot"));
+  }
+  // magenta diamonds: open = vertex, filled = track ends (black dots: the reconstruction shown)
+  ov.markers.push_back(markers({vx}, {vy}, "#ff00ff", "diamond-open", 13)); // open symbols: outline in the marker colour
+  ov.markers.back()["lineWidth"] = 2;
+  ov.markers.back()["name"] = "network vertex";
+  ov.markers.push_back(markers(ex, ey, "#ff00ff", "diamond", 11, "#000000"));
+  ov.markers.back()["name"] = "network track ends";
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
 void WebGUIController::addManualRecoOverlay(PanelOverlay & ov, int strip_dir) const {
 
   // getSegments() returns a temporary: keep it alive for the loop
@@ -1275,6 +1348,7 @@ std::vector<crow::json::wvalue> WebGUIController::makeRecoPanels() const {
     }
     // the track line is dropped once clicked points were moved / added (out of date until the next fit)
     if(isManualTrackShown && !isTrackLineOutdated) addTrackProjection(ov, strip_dir, aTrack);
+    if(!isOnline() && !myConfig.get<bool>("display.rawMode", false)) addMLPointsOverlay(ov, strip_dir);
     ov.moveTo(aPanel);
     panels.push_back(std::move(aPanel));
   }
@@ -1317,6 +1391,7 @@ std::vector<crow::json::wvalue> WebGUIController::makeStandardPanels() const {
     wvalue aPanel = makeHeatmapPanel(aTrackBuilder->getRecHits2D(strip_dir), true, true);
     PanelOverlay ov;
     addTrackProjection(ov, strip_dir, aTrack);
+    addMLPointsOverlay(ov, strip_dir);
     ov.moveTo(aPanel);
     panels.push_back(std::move(aPanel));
   }
@@ -1335,6 +1410,7 @@ std::vector<crow::json::wvalue> WebGUIController::makeDevelPanels() const {
     wvalue aPanel = makeHeatmapPanel(aTrackBuilder->getRecHits2D(strip_dir), true, true);
     PanelOverlay ov;
     addTrackProjection(ov, strip_dir, aTrack);
+    addMLPointsOverlay(ov, strip_dir);
     ov.moveTo(aPanel);
     panels.push_back(std::move(aPanel));
   }

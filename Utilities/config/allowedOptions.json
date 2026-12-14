@@ -173,6 +173,12 @@
         "defaultValue": false,
         "description": "tpcWebGUI, OFFLINE: show the raw data (U/V/W and time projections, no filter) instead of the default display (rec hits with the fitted track, charge along the track, track on the readout plane, reconstruction printout). ONLINE always shows the raw data.\nType: bool"
     },
+    "mlPointsFile":{
+        "group": "display",
+        "type" : "string",
+        "defaultValue": "",
+        "description": "Text file with points of a network reconstruction, one event per line: runId eventId, then x y z [mm] of the vertex and of each track end. Shown in the devel mode as magenta diamonds on the U, V, W projections.\nType: string"
+    },
     "technicalMode":{
         "group": "display",
         "type" : "bool",
