@@ -44,6 +44,7 @@ GRAW samples ──► 1 geometry, run conditions
              ──► 9 gain map g(X_DET), per hit                 ─ only with input.gainMapFile
              ──► 10 dE/dx hypothesis fit (α / C+α, both orientations)  ─ tracks > 30 mm
              ──► 11 optional: other α–C orientation by R = Q/(G_raw E_dep)
+             ──► 11b optional: three-prong fit (split a segment whose width grows)
              ──► 12 charge → MeV (gain table)
              ──► Track3D (tpcReco: trackTree ntuple)
 ```
@@ -61,6 +62,7 @@ GRAW samples ──► 1 geometry, run conditions
 | 9 | Gain map | `GainMap`, `TrackSegment3D::getGainCorrection` | `input.gainMapFile` (default empty = off) | `resources/gainMap_HIgS2022_xDET.dat` |
 | 10 | dE/dx fit | `TrackBuilder::fitEventHypothesis`, `dEdxFitter` | `reconstruction.dEdxFitAttempts`, `reconstruction.dEdxFitMaxLossRatio`, `reconstruction.dEdxPhysicsConstraint`, `reconstruction.dEdxCarbonRangeMargin` | `resources/dEdx_corr_alpha_10MeV_CO2_250mbar.dat`, `resources/dEdx_corr_12C_5MeV_CO2_250mbar.dat` |
 | 11 | Orientation by R | `TrackBuilder::fitEventHypothesis`, `dEdxFitter::setOrientation` | `reconstruction.dEdxOrientationByR` (default off), `reconstruction.dEdxOrientationVertexWindow` | gain table |
+| 11b | Three-prong fit | `ThreeProngBuilder` | `reconstruction.threeProngFit` (default off), `reconstruction.threeProngWidthGrowthFactor`, `reconstruction.threeProngMaxLossRatio`, `reconstruction.threeProngMinProngAngle`, `reconstruction.threeProngMinProngSeparation` | – |
 | 12 | Charge → MeV | `GainTable`, `Track3D::getChargeEnergy` | `reconstruction.gainTableFile` (default `gainTable_HIgS2022.dat`) | `resources/gainTable_HIgS2022.dat` |
 
 ### 1. Geometry and run conditions
@@ -233,6 +235,59 @@ Both fits are written to the log ("dE/dx orientation by R").
 **Off by default.** On 150 events at 11.5 MeV it raised the bad fits from 12.8 % to 30.8 %. The
 refit adjusts its ranges until E_dep matches the charge, so R does not separate the orientations.
 R is still computed when a gain-table entry exists (`chargeRatio` leaf).
+
+### 11b. Three-prong fit (optional, default off)
+
+With `reconstruction.threeProngFit = true`, a two-prong track is checked for a third prong
+(e.g. 12C → 3α), `ThreeProngBuilder`:
+1. **Width along the track:** for each segment and U/V/W projection, the charge-weighted RMS of
+   the hit distances from the segment, in 2 mm bins from the vertex (to 1.5 × the segment length).
+   The reference is the smallest median width of the two segments (one track).
+2. **Split:** a segment is split where its width exceeds `threeProngWidthGrowthFactor` (1.5) × the
+   reference and the reference + 0.5 mm, in 3 consecutive bins (+1 mm missed three-prong events
+   at 110 mbar, where the single-track width is only ~1.3 mm).
+3. **Branches in each projection:** the hits beyond the split, on that side of the vertex, are
+   histogrammed in angle about the 2D vertex. The two peaks give the branch directions, refined
+   by a two-line fit. With one peak the branches overlap in that projection, and only their common
+   line is used. Branch end: half maximum of the falling edge after the outermost peak of the
+   charge along the branch (not the higher overlap peak at the vertex).
+4. **3D ends:** least-squares fit of each end to its 2D ends (time and strip coordinate), for all
+   assignments of the 2D ends to the two branches, from all projections and from each projection
+   left out (e.g. a false branch along a noisy strip). Of the candidates with an RMS residual up
+   to 2.5 mm, the one whose prongs fit the hits of all projections best is used; this also
+   assigns branches that end at the same time. Only candidates whose prongs are separated by at least
+   `threeProngMinProngSeparation` (2) track widths in a raw image (the distance of the end of the
+   shorter prong from the other prong, divided by the single-track width, the median RMS across the
+   segment that is not split, in the same projection, the largest over U/V/W; independent of the
+   drift velocity and of the stretch of the time axis)
+   and not longer than 1.2 × the longest two-prong segment are considered (a branch along the
+   other segment fits well only because it shares its hits). The branch charge profile is cut
+   where the hits get 1.5 × wider than before the charge maximum (faint unrelated charge).
+5. **Refinement:** common vertex and three directions fitted (nearest-segment loss, as the clicked
+   track fit, plus (|Σp − balance| / `threeProngMomentumSigma`)², 30 MeV/c, momenta from the lengths); lengths: half maximum of the falling edge after the Bragg peak in each projection,
+   median over the projections (noise in one projection does not move the end).
+6. **Kept** if every two prongs are at least `threeProngMinProngAngle` (0.25 rad) apart in 3D
+   (human labels, 8.26 MeV: candidate median 0.83 rad for 3α, 0.21 rad for α+¹²C; the raw image
+   separation in track widths does not tell them apart, 3.6 vs 3.1: the ⁸Be alphas are short),
+   if the momentum imbalance |Σp − `beamParameters.momentumBalanceX/Y/Z`| (alpha momenta from the
+   prong lengths; balance 0 by default) is below `threeProngMaxMomentumImbalance` (40 MeV/c; 3α:
+   median 8 MeV/c, α+¹²C candidates 75 MeV/c), and if the nearest-segment hit loss is below `threeProngMaxLossRatio` (0.9) × the two-prong
+   loss, both computed over the hits within 10 mm of either track (hits far from both, e.g. a
+   noisy strip, would add the same amount to both and hide the improvement). The track then has
+   three `ALPHA` segments, longest first; R is not computed. In `tpcReco` the new `nSegments`
+   leaf is 3.
+7. **dE/dx, as for a clicked three-prong track** (`TrackBuilder::fitThreeProngdEdx`): alpha-only
+   fit of the charge profile of the longest prong from the vertex (`fitLongestSegmentdEdx`), the
+   prong extended by 30 % for the fit (the fitter limits the alpha range to the profile length);
+   the two shorter alphas are matched to that fit (`matchToLongestAlpha`), which gives their
+   lengths from dE/dx (`TrackBuilder::getThreeProngMatches`, shown by tpcWebGUI as for clicked
+   tracks). The track keeps its geometric lengths; its dE/dx fit loss (`dEdxFitLoss`) and the
+   diffusion of the longest segment are those of this fit (fit failed: the two-prong loss).
+
+Only tracks with two segments are checked (tracks shorter than 30 mm have no dE/dx fit and one
+segment). Tests: `Reconstruction/test/ThreeProngBuilder_tst.cpp` (synthetic events); on the first
+40 events of the HIgS 2026 8.26 MeV event list, 6 three-prong tracks. `ThreeProngBuilder::Settings::verbose`
+prints the width profiles, 2D branches and 3D candidates.
 
 ### 12. Charge → MeV (gain table)
 

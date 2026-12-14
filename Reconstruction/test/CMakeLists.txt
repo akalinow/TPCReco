@@ -3,3 +3,5 @@ target_compile_definitions(dEdxFitter_tst PRIVATE RESOURCES_DIR="${PROJECT_SOURC
 add_unit_test(StripResponseCalculator_tst Reconstruction)
 target_compile_definitions(StripResponseCalculator_tst PRIVATE RESOURCES_DIR="${PROJECT_SOURCE_DIR}/resources/")
 add_unit_test(ImageDeconvolver_tst Reconstruction)
+add_unit_test(ThreeProngBuilder_tst Reconstruction)
+target_compile_definitions(ThreeProngBuilder_tst PRIVATE RESOURCES_DIR="${PROJECT_SOURCE_DIR}/resources/")

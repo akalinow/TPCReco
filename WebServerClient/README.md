@@ -5,7 +5,7 @@ It reads the same configuration files and command line options.
 
 ```bash
 <build>/bin/tpcWebGUI <build>/config/config_GUI__OFFLINE_190mbar_3332Vdrift_25MHz_NGRAW.json \
-   --input.dataFile <comma separated GRAW or ROOT files> --display.develMode true
+   --input.dataFile <comma separated GRAW or ROOT files>
 # then open the URL printed at start-up in a browser; stop the server with Ctrl+C (or kill -TERM)
 ```
 
@@ -104,9 +104,16 @@ ManualRecoTool    state machine of the clicked track reconstruction (port of Mar
 * Z log scale, auto zoom, manual reconstruction mode, event rate display (ONLINE).
 * Deconvolution check box: disabled (shows the state only); the deconvolution is switched at
   start-up with `--reconstruction.deconvolutionEnable true` (and `reconstruction.deconvolutionResponseFile`).
-* Display modes from the configuration: raw (default), `display.develMode` (rec hits, fitted track,
-  charge profile with the dE/dx model, track projection on the readout plane, reconstruction
-  printout in a terminal style cell), `display.technicalMode` (AGET channels).
+* Display modes from the configuration:
+  - default (OFFLINE): rec hits with the fitted track (U/V/W), charge profile with the dE/dx
+    model, track projection on the readout plane, reconstruction printout in a terminal style cell;
+  - raw: U/V/W and time projections of the raw data; always ONLINE, OFFLINE with `display.rawMode`;
+  - `display.develMode`: as the default, but instead of the readout plane and the printout the
+    width of the hits along each segment (RMS across the track per U/V/W projection, as the
+    three-prong fit sees it: dashed the growth threshold, × where the growth is found, ▼ bins with
+    two peaks across the track, vertical line the segment end). The panels of this mode are for
+    development and can change between versions;
+  - `display.technicalMode`: AGET channels.
 * Switching manual reco on opens a short help on clicking (with "Do not show again in this
   session": kept for the browser tab session).
 * Manual reconstruction starts from the shown track (the automatic reconstruction, or the track

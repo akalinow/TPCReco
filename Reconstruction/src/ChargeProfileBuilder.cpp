@@ -24,6 +24,21 @@ TH1F ChargeProfileBuilder::makeHisto(double maxLength) const {
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
+int ChargeProfileBuilder::getNProjections(const TrackSegment3D & aSegment) const {
+
+  const double length = aSegment.getLength();
+  if(length<1) return 0;
+  int nProjections = 0;
+  for(int strip_dir=definitions::projection_type::DIR_U;strip_dir<=definitions::projection_type::DIR_W;++strip_dir){
+    if(strip_dir>=int(aSegment.getRecHits().size())) break;
+    const double projLength = aSegment.get2DProjection(strip_dir, 0, length).getLength();
+    if(projLength<mySettings.minProjLength || projLength<mySettings.minProjFraction*length) continue;
+    ++nProjections;
+  }
+  return nProjections;
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
 void ChargeProfileBuilder::addSegment(TH1F & histo, const TrackSegment3D & aSegment, double shift) const {
 
   const double length = aSegment.getLength();

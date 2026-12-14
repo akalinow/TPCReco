@@ -65,7 +65,6 @@ private:
   bool canNavigate() const { return !isOnline(); }
   bool canGoBack() const { return !isOnline() && !isMC(); }
   /// devel mode display: readout plane projection and reconstruction printout
-  bool isDevelView() const { return myConfig.get<bool>("display.develMode", false) && !isOnline(); }
   bool canRecoMode() const;
   bool canRate() const { return isOnline(); }
   std::string getModeLabel() const;
@@ -115,7 +114,10 @@ private:
   // panels
   std::vector<crow::json::wvalue> makeRawPanels() const;
   std::vector<crow::json::wvalue> makeRecoPanels() const;
+  std::vector<crow::json::wvalue> makeStandardPanels() const;
   std::vector<crow::json::wvalue> makeDevelPanels() const;
+  /// width of the hits across each segment along it, per U/V/W projection (as ThreeProngBuilder)
+  std::vector<crow::json::wvalue> makeWidthPanels(const Track3D & aTrack) const;
   std::vector<crow::json::wvalue> makeTechnicalPanels() const;
   struct PanelOverlay;
   crow::json::wvalue makeHeatmapPanel(const TH1 & aHisto, bool zeroIsEmpty, bool withFrameColor,
@@ -177,6 +179,8 @@ private:
   // 3-prong: shorter alphas matched to the dE/dx fit of the longest one (index: segment of
   // myClickedTrack, 0 = the longest, not matched)
   std::vector<TrackBuilder::ProfileMatch> myProfileMatches;
+  /// the track is the automatic reconstruction of the current event with three alphas (threeProngFit)
+  bool isAutomaticThreeProng(const Track3D & aTrack) const;
 
   std::vector<ListedEvent> myEventList;
   long myListPosition{-1};          // index in myEventList of the event shown, -1: none

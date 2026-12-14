@@ -77,7 +77,8 @@ typedef struct {Float_t eventId, frameId,
     total_mom_x,  total_mom_y,  total_mom_z,
     lineFitLoss, dEdxFitLoss, dEdxFitSigma,
     maxProjWidth,
-    chargeEnergy, chargeRatio;
+    chargeEnergy, chargeRatio,
+    nSegments;
     } TrackData;
 /////////////////////////
 // event of input.eventList located in its GRAW chunk (list-only mode)
@@ -180,7 +181,8 @@ int tpcReco(boost::property_tree::ptree & aConfig) {
   leafNames += "total_mom_x:total_mom_y:total_mom_z:";
   leafNames += "lineFitLoss:dEdxFitLoss:dEdxFitSigma:";
   leafNames += "maxProjWidth:";
-  leafNames += "chargeEnergy:chargeRatio";
+  leafNames += "chargeEnergy:chargeRatio:";
+  leafNames += "nSegments";
   tree->Branch("track",&track_data,leafNames.c_str());
 
   // optional tree with the full reconstruction (Track3D) for the analysis programs that read
@@ -403,6 +405,9 @@ int tpcReco(boost::property_tree::ptree & aConfig) {
     track_data.maxProjWidth = aTrack3D.getSegments().front().getMaxProjWidth();
     track_data.chargeEnergy = aTrack3D.getChargeEnergy();   // [MeV], 0 without a gain table entry
     track_data.chargeRatio = aTrack3D.getChargeRatio();     // Q/(G_raw E_dep) of the dE/dx fit, 0 if not computed
+    // 1: alpha only or dot, 2: alpha + recoil, 3: three alphas (reconstruction.threeProngFit; then the
+    // alpha leaves are the longest segment, the carbon end leaves the last (shortest) one, eventType = 2)
+    track_data.nSegments = aTrack3D.getSegments().size();
     tree->Fill();
     if(recoTree){
       *recoTrackPtr = aTrack3D;

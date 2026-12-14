@@ -40,6 +40,10 @@ public:
   /// profile of one segment (charge/mm) from its start (the vertex), range [-0.2, 1.2]*length
   TH1F getSegmentProfile(const TrackSegment3D & aSegment) const;
 
+  /// number of U/V/W projections that enter the profile of the segment (short ones are skipped):
+  /// the profile is the sum over them, so charge/mm per projection = profile / this
+  int getNProjections(const TrackSegment3D & aSegment) const;
+
   /// stacked profile of the track: sum of the segment profiles
   TH1F getTrackProfile(const Track3D & aTrack) const;
 

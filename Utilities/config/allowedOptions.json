@@ -165,7 +165,13 @@
         "group": "display",
         "type" : "bool",
         "defaultValue": false,
-        "description": "Switch for enabling developer set of histograms in GUI / tpcReco reconstruction mode.\nType: bool"
+        "description": "Switch for enabling developer set of histograms in GUI / tpcReco reconstruction mode. tpcWebGUI: rec hits with the fitted track, charge along the track and the width of the hits along each segment (three-prong fit); the panels of this mode can change between versions.\nType: bool"
+    },
+    "rawMode":{
+        "group": "display",
+        "type" : "bool",
+        "defaultValue": false,
+        "description": "tpcWebGUI, OFFLINE: show the raw data (U/V/W and time projections, no filter) instead of the default display (rec hits with the fitted track, charge along the track, track on the readout plane, reconstruction printout). ONLINE always shows the raw data.\nType: bool"
     },
     "technicalMode":{
         "group": "display",
@@ -341,6 +347,24 @@
         "defaultValue" : 0.0,
         "description" : "LAB gamma beam energy [MeV].\nType: float"
     },
+    "momentumBalanceX":{
+        "group":"beamParameters",
+        "type" : "float",
+        "defaultValue" : 0.0,
+        "description" : "Three-prong fit: expected sum of the momenta of the three alphas, X component [MeV/c], detector coordinates (the beam momentum; 0: decay at rest).\nType: float"
+    },
+    "momentumBalanceY":{
+        "group":"beamParameters",
+        "type" : "float",
+        "defaultValue" : 0.0,
+        "description" : "Three-prong fit: expected sum of the momenta of the three alphas, Y component [MeV/c], detector coordinates (the beam momentum; 0: decay at rest).\nType: float"
+    },
+    "momentumBalanceZ":{
+        "group":"beamParameters",
+        "type" : "float",
+        "defaultValue" : 0.0,
+        "description" : "Three-prong fit: expected sum of the momenta of the three alphas, Z component [MeV/c], detector coordinates (the beam momentum; 0: decay at rest).\nType: float"
+    },
     "input":{
         "group":"recoDiff",
         "type" : "string",
@@ -483,6 +507,48 @@
         "type" : "string",
         "defaultValue" : "gainTable_HIgS2022.dat",
         "description" : "Charge gain per setup (lines: run_first run_last pressure_mbar G_cal G_raw; run ID YYYYMMDDhhmmss). G_cal converts the track charge to MeV (chargeEnergy); G_raw gives R = Q/(G_raw E_dep) used to choose the alpha-C orientation of the dE/dx fit. Measured with the gain map on. Empty or no matching row: no conversion, no R selection.\nType: string"
+    },
+    "threeProngFit":{
+        "group":"reconstruction",
+        "type" : "bool",
+        "defaultValue" : false,
+        "description" : "After the two-prong fit, look for a third prong (ThreeProngBuilder): a segment whose track width grows after the vertex, whose charge profile across the track has a dip, or with two branches about the vertex, is split into two branches, found in the U/V/W projections and combined in 3D. The three-prong track (three alphas) replaces the two-prong one if the prongs are not parallel (threeProngMinProngAngle) and it describes the hits better (threeProngMaxLossRatio). See Reconstruction/README.md.\nType: bool"
+    },
+    "threeProngWidthGrowthFactor":{
+        "group":"reconstruction",
+        "type" : "double",
+        "defaultValue" : 1.5,
+        "description" : "Three-prong fit: a segment is split where its width exceeds this factor x the single-track width (and the width + 1 mm) in 3 consecutive 2 mm bins.\nType: double"
+    },
+    "threeProngMaxLossRatio":{
+        "group":"reconstruction",
+        "type" : "double",
+        "defaultValue" : 0.9,
+        "description" : "Three-prong fit: the three-prong track is kept if its nearest-segment hit loss is below this fraction of the loss of the two-prong track refitted with the same freedom (and the prongs are not parallel, see threeProngMinProngAngle).\nType: double"
+    },
+    "threeProngMinProngAngle":{
+        "group":"reconstruction",
+        "type" : "double",
+        "defaultValue" : 0.25,
+        "description" : "Three-prong fit: smallest 3D angle [rad] between two of the three prongs for the three-prong track to be kept.\nType: double"
+    },
+    "threeProngMaxMomentumImbalance":{
+        "group":"reconstruction",
+        "type" : "double",
+        "defaultValue" : 40.0,
+        "description" : "Three-prong fit: the three-prong track is kept only if |sum of the alpha momenta - beamParameters.momentumBalance| [MeV/c] is below this (momenta from the prong lengths). HIgS 2026 8.26 MeV: quartiles 4/8/12 MeV/c for three alphas, 17/75/120 MeV/c for alpha + carbon events. <= 0: no cut.\nType: double"
+    },
+    "threeProngMomentumSigma":{
+        "group":"reconstruction",
+        "type" : "double",
+        "defaultValue" : 30.0,
+        "description" : "Three-prong fit: momentum balance in the refinement of three prongs: (|sum of the alpha momenta - beamParameters.momentumBalance| / this)^2 [mm^2] is added to the hit loss; momenta from the prong lengths (alpha range in the gas). <= 0: no constraint.\nType: double"
+    },
+    "threeProngMinProngSeparation":{
+        "group":"reconstruction",
+        "type" : "double",
+        "defaultValue" : 2.0,
+        "description" : "Three-prong fit: end candidates are used only if every two prongs are separated by at least this many single-track widths in a raw image (distance of the end of the shorter prong from the other prong divided by the track width in the same projection, the largest over U/V/W); a branch along a track only absorbs its width.\nType: double"
     },
     "dEdxOrientationByR":{
         "group":"reconstruction",

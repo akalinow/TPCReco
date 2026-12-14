@@ -18,7 +18,8 @@ the run list of the batch scripts (tpc_utils.readRunList):
   input              - dataFile (GRAW files of the first chunk, one per AsAd;
                        empty without data on disk), geometryFile
   conditions         - pressure, samplingRate (and temperature, if logged)
-  beamParameters     - energy
+  beamParameters     - energy, momentumBalanceX/Y/Z (expected sum of the momenta of the reaction
+                       products [MeV/c] for the three-prong fit; 0, to be set per run if needed)
 
 With --mc, writes instead one MC data set per setup (beam energy, pressure, drift voltage)
 of the good Physics runs, to HIgS_<campaign>_MC_runs/ (runBatchJobs.py, run_type "MC"):
@@ -277,6 +278,8 @@ def toDataSet(run):
         dataSet["conditions"]["temperature"] = round(run["temperature_C"] + 273.15, 2)
     if energy is not None:
         dataSet["beamParameters"]["energy"] = energy
+    for axis in "XYZ":
+        dataSet["beamParameters"]["momentumBalance" + axis] = 0.0
     return dataSet
 ################################################################
 ################################################################
@@ -307,7 +310,7 @@ def toMCDataSet(run, campaign):
                   "controllerConfigPath": d["controllerTemplate"],
                   "fromGenerator": True},
         "conditions": {"pressure": pressure, "samplingRate": run["sampling_MHz"]},
-        "beamParameters": {"energy": energy},
+        "beamParameters": {"energy": energy, "momentumBalanceX": 0.0, "momentumBalanceY": 0.0, "momentumBalanceZ": 0.0},
         "controller": {"ModuleConfiguration": {
             "Generator": {"EventGenerator": {"Beam": {"GammaEnergy": {
                 "distribution": "EProviderGaus",

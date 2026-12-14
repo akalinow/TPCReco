@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -464,7 +465,9 @@ std::string WebGUIController::getDisplayMode() const {
   if(isRecoModeOn) return "reco";
   if(myConfig.get<bool>("display.develMode", false)) return "devel";
   if(myConfig.get<bool>("display.technicalMode", false)) return "technical";
-  return "raw";
+  // raw data: ONLINE, or on request; otherwise rec hits, fitted track and its printout
+  if(isOnline() || myConfig.get<bool>("display.rawMode", false)) return "raw";
+  return "standard";
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
@@ -936,12 +939,16 @@ std::string WebGUIController::execute(const crow::json::rvalue & command){
     std::vector<double> segmentsXY = myRecoTool->takeSegmentsForFit();
     myEventSource->getTrackBuilder()->getSegment2DCollectionFromGUI(segmentsXY);
     isTrackBuilderManual = true; // the automatic reconstruction is replaced (made again when RECO mode is left)
-    isClickedThreeProng = myRecoTool->getMode()==ManualRecoTool::Mode::ThreeProng;
+    // 3-prong: the 3-prong mode, or more than two segments clicked in the 2-prong mode (common
+    // vertex + three ends): three alphas either way
+    const size_t nSegments = myEventSource->getTrackBuilder()->getTrack3D(0).getSegments().size();
+    isClickedThreeProng = myRecoTool->getMode()==ManualRecoTool::Mode::ThreeProng || nSegments>2;
     // the clicked track fitted to the hits (vertex, directions, lengths), both modes;
     // 2-prong: alpha and carbon back-to-back, as in the automatic reconstruction
     myEventSource->getTrackBuilder()->fitClickedTrackToHits(!isClickedThreeProng && isTwoProngBackToBack);
     myClickedTrack = std::make_shared<Track3D>(makeClickedTrack(myEventSource->getTrackBuilder()->getTrack3D(0),
-                                                                myRecoTool->getMode()));
+                                                                isClickedThreeProng ? ManualRecoTool::Mode::ThreeProng
+                                                                                    : myRecoTool->getMode()));
     fitClickedTrackdEdx();
     std::cout<<KBLU<<"Particle types ("<<ManualRecoTool::modeName(myRecoTool->getMode())<<"): "<<RST;
     for(const auto & aSegment: myClickedTrack->getSegments()) std::cout<<aSegment.getPID()<<" ";
@@ -1037,13 +1044,14 @@ crow::json::wvalue WebGUIController::getView() const {
   }
   std::string displayMode = getDisplayMode();
   if(displayMode=="reco") view["panels"] = makeRecoPanels();
+  else if(displayMode=="standard") view["panels"] = makeStandardPanels();
   else if(displayMode=="devel") view["panels"] = makeDevelPanels();
   else if(displayMode=="technical") view["panels"] = makeTechnicalPanels();
   else view["panels"] = makeRawPanels();
 
-  // reconstruction printout: devel mode; track of the automatic reconstruction,
-  // or the manually fitted track in RECO mode
-  if(isDevelView()){
+  // reconstruction printout: standard display and RECO mode (OFFLINE); track of the automatic
+  // reconstruction, or the manually fitted track in RECO mode
+  if(displayMode=="standard" || (displayMode=="reco" && !isOnline())){
     const Track3D * aTrack = nullptr;
     if(!isRecoModeOn || isManualTrackShown) aTrack = &displayedTrack();
     view["recoText"] = makeRecoText(aTrack);
@@ -1293,9 +1301,27 @@ std::vector<crow::json::wvalue> WebGUIController::makeRecoPanels() const {
     }
     panels.push_back(std::move(aPanel));
   }
-  // track projection on the readout plane: fitted track, or the detector outline in the devel mode
+  // track projection on the readout plane: fitted track, or the detector outline (OFFLINE)
   if(isManualTrackShown) panels.push_back(makeXYPanel(aTrack));
-  else if(isDevelView()) panels.push_back(makeXYPanel(Track3D()));
+  else if(!isOnline()) panels.push_back(makeXYPanel(Track3D()));
+  return panels;
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
+std::vector<crow::json::wvalue> WebGUIController::makeStandardPanels() const {
+
+  std::vector<wvalue> panels;
+  auto aTrackBuilder = myEventSource->getTrackBuilder();
+  const Track3D & aTrack = displayedTrack();
+  for(int strip_dir=projection_type::DIR_U;strip_dir<=projection_type::DIR_W;++strip_dir){
+    wvalue aPanel = makeHeatmapPanel(aTrackBuilder->getRecHits2D(strip_dir), true, true);
+    PanelOverlay ov;
+    addTrackProjection(ov, strip_dir, aTrack);
+    ov.moveTo(aPanel);
+    panels.push_back(std::move(aPanel));
+  }
+  panels.push_back(makeChargeProfilePanel(aTrack));
+  panels.push_back(makeXYPanel(aTrack));
   return panels;
 }
 /////////////////////////////////////////////////////////
@@ -1313,7 +1339,82 @@ std::vector<crow::json::wvalue> WebGUIController::makeDevelPanels() const {
     panels.push_back(std::move(aPanel));
   }
   panels.push_back(makeChargeProfilePanel(aTrack));
-  panels.push_back(makeXYPanel(aTrack));
+  // instead of the readout plane and the printout: the width along each segment
+  for(auto & aPanel: makeWidthPanels(aTrack)) panels.push_back(std::move(aPanel));
+  return panels;
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
+std::vector<crow::json::wvalue> WebGUIController::makeWidthPanels(const Track3D & aTrack) const {
+
+  // as ThreeProngBuilder::build: width profile of each segment per projection, reference width
+  // (baseline) per projection the smallest median width of the segments, growth threshold
+  // max(growthFactor x baseline, baseline + minGrowth), bins with two peaks across the track (dips)
+  std::vector<wvalue> panels;
+  const ThreeProngBuilder & aBuilder = myEventSource->getTrackBuilder()->getThreeProngBuilder();
+  const ThreeProngBuilder::Settings & aSettings = aBuilder.getSettings();
+  const auto & segments = aTrack.getSegments();
+  std::vector<std::vector<ThreeProngBuilder::WidthProfile>> profiles;
+  std::array<double,3> baseline = {-1, -1, -1};
+  for(const auto & aSegment: segments){
+    profiles.emplace_back();
+    for(int iDir=projection_type::DIR_U;iDir<=projection_type::DIR_W;++iDir){
+      profiles.back().push_back(aBuilder.getWidthProfile(aSegment, iDir));
+      const double median = profiles.back().back().median(aSegment.getLength());
+      if(median>0 && (baseline[iDir]<0 || median<baseline[iDir])) baseline[iDir] = median;
+    }
+  }
+  const std::string names[3] = {"U", "V", "W"};
+  for(size_t iSegment=0;iSegment<segments.size();++iSegment){
+    const auto & aSegment = segments[iSegment];
+    wvalue aPanel;
+    aPanel["kind"] = "plot";
+    std::ostringstream title;
+    title<<"Width along segment "<<iSegment+1<<" ("<<enumDict::GetPidName(aSegment.getPID())<<", "
+         <<format("%.1f", aSegment.getLength())<<" mm)";
+    aPanel["xTitle"] = "distance from the vertex [mm]";
+    aPanel["yTitle"] = "RMS hit distance across the track [mm]";
+    PanelOverlay ov;
+    bool anyBin = false;
+    for(int iDir=projection_type::DIR_U;iDir<=projection_type::DIR_W;++iDir){
+      const auto & aProfile = profiles[iSegment][iDir];
+      const std::string color = rootColor(2+iDir);
+      std::vector<double> x, y, xDip, yDip;
+      for(size_t iBin=0;iBin<aProfile.width.size();++iBin){
+        if(!aProfile.valid[iBin]) continue;
+        x.push_back((iBin+0.5)*aProfile.binWidth);
+        y.push_back(aProfile.width[iBin]);
+        if(aProfile.dip[iBin]){ xDip.push_back(x.back()); yDip.push_back(y.back()); }
+      }
+      if(x.empty()) continue;
+      anyBin = true;
+      ov.series.push_back(line(x, y, color, 2, "solid", names[iDir]));
+      if(xDip.size()) ov.markers.push_back(markers(xDip, yDip, color, "triangle-down", 9)); // two peaks across
+      if(baseline[iDir]>0){
+        const double threshold = std::max(aSettings.growthFactor*baseline[iDir], baseline[iDir]+aSettings.minGrowth);
+        ov.lines.push_back(line({0.0, x.back()}, {threshold, threshold}, color, 1, "dash"));
+        const int growthBin = aBuilder.findGrowthBin(aProfile, baseline[iDir]);
+        if(growthBin>=0) ov.markers.push_back(markers({(growthBin+0.5)*aProfile.binWidth}, {aProfile.width[growthBin]},
+                                                      color, "x", 12, "#000000"));
+      }
+    }
+    // end of the segment
+    wvalue anEnd;
+    anEnd["x"] = aSegment.getLength();
+    anEnd["color"] = rootColor(1);
+    anEnd["width"] = 1;
+    ov.vlines.push_back(std::move(anEnd));
+    if(!anyBin) title<<": no rec hits";
+    aPanel["title"] = title.str();
+    ov.moveTo(aPanel);
+    panels.push_back(std::move(aPanel));
+  }
+  if(panels.empty()){
+    wvalue aPanel;
+    aPanel["kind"] = "plot";
+    aPanel["title"] = "Width along the track: no track";
+    panels.push_back(std::move(aPanel));
+  }
   return panels;
 }
 /////////////////////////////////////////////////////////
@@ -1358,6 +1459,18 @@ crow::json::wvalue WebGUIController::makeXYPanel(const Track3D & aTrack) const {
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
+bool WebGUIController::isAutomaticThreeProng(const Track3D & aTrack) const {
+
+  // the automatic reconstruction of the current event with three alpha segments
+  if(!myEventSource || &aTrack!=&myEventSource->getTrackBuilder()->getTrack3D(0)) return false;
+  if(aTrack.getSegments().size()!=3) return false;
+  for(const auto & aSegment: aTrack.getSegments()){
+    if(aSegment.getPID()!=pid_type::ALPHA) return false;
+  }
+  return true;
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
 crow::json::wvalue WebGUIController::makeChargeProfilePanel(const Track3D & aTrack) const {
 
   wvalue aPanel;
@@ -1373,8 +1486,12 @@ crow::json::wvalue WebGUIController::makeChargeProfilePanel(const Track3D & aTra
   // otherwise (track read from the output file, failed fit): the first segment profile
   const TH1F & hdEdx = myEventSource->getTrackBuilder()->getdEdxHisto();
   const bool isClickedTrack = myClickedTrack && &aTrack==myClickedTrack.get();
-  const bool isClicked3Prong = isClickedThreeProng && isClickedTrack;
-  const bool isClickedWithFit = isClickedTrack && hdEdx.GetEntries()>0;
+  // automatic three-prong track (reconstruction.threeProngFit): shown as a clicked 3-prong one
+  const bool isAuto3Prong = isAutomaticThreeProng(aTrack);
+  const bool isClicked3Prong = (isClickedThreeProng && isClickedTrack) || isAuto3Prong;
+  const bool isClickedWithFit = (isClickedTrack || isAuto3Prong) && hdEdx.GetEntries()>0;
+  const std::vector<TrackBuilder::ProfileMatch> & profileMatches =
+    isAuto3Prong ? myEventSource->getTrackBuilder()->getThreeProngMatches() : myProfileMatches;
   bool isUnknownPID = !isClickedWithFit &&
                       (aTrack.getSegments().front().getPID()==pid_type::UNKNOWN ||
                        &aTrack!=&myEventSource->getTrackBuilder()->getTrack3D(0) || hdEdx.GetEntries()==0);
@@ -1407,8 +1524,8 @@ crow::json::wvalue WebGUIController::makeChargeProfilePanel(const Track3D & aTra
       TH1F hSegment = aBuilder.getSegmentProfile(aTrack.getSegments().at(iSegment));
       if(hSegment.GetMaximum()>0) hSegment.Scale(1.0/hSegment.GetMaximum());
       // shifted by its delta onto the fit of the longest alpha (when matched)
-      const bool isMatched = isClickedWithFit && iSegment<myProfileMatches.size() && myProfileMatches[iSegment].valid;
-      const double delta = isMatched ? myProfileMatches[iSegment].delta : 0.0;
+      const bool isMatched = isClickedWithFit && iSegment<profileMatches.size() && profileMatches[iSegment].valid;
+      const double delta = isMatched ? profileMatches[iSegment].delta : 0.0;
       std::vector<double> sx, sy;
       for(int iBin=1;iBin<=hSegment.GetNbinsX();++iBin){
         if(isMatched && hSegment.GetBinCenter(iBin)<0) continue; // before its vertex: the other tracks
@@ -1502,9 +1619,11 @@ std::string WebGUIController::makeRecoText(const Track3D * aTrack) const {
       out<<std::endl;
     }
     // 3-prong: lengths of the shorter alphas from dE/dx (matched to the longest one)
-    if(isClickedThreeProng && aTrack==myClickedTrack.get()){
-      for(size_t iSegment=1;iSegment<myProfileMatches.size() && iSegment<aTrack->getSegments().size();++iSegment){
-        const auto & aMatch = myProfileMatches[iSegment];
+    const bool isAuto3Prong = isAutomaticThreeProng(*aTrack);
+    if((isClickedThreeProng && aTrack==myClickedTrack.get()) || isAuto3Prong){
+      const auto & profileMatches = isAuto3Prong ? myEventSource->getTrackBuilder()->getThreeProngMatches() : myProfileMatches;
+      for(size_t iSegment=1;iSegment<profileMatches.size() && iSegment<aTrack->getSegments().size();++iSegment){
+        const auto & aMatch = profileMatches[iSegment];
         if(!aMatch.valid) continue;
         out<<KBLU<<"Alpha "<<iSegment+1<<" length [mm]: "<<RST<<format("%.1f", aTrack->getSegments().at(iSegment).getLength())
            <<KBLU<<", from dE/dx: "<<RST<<format("%.1f", aMatch.length)
