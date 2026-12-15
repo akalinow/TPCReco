@@ -43,4 +43,14 @@ protected:
 REGISTER_PROVIDER(EProviderGausBW)
 };
 
+class EProviderUniform : public EProvider {
+public:
+    EProviderUniform();
+    double GetEnergy() override;
+protected:
+    void ValidateParamValues() override;
+
+REGISTER_PROVIDER(EProviderUniform)
+};
+
 #endif //TPCSOFT_EPROVIDER_H
