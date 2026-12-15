@@ -114,6 +114,17 @@ ManualRecoTool    state machine of the clicked track reconstruction (port of Mar
     two peaks across the track, vertical line the segment end). The panels of this mode are for
     development and can change between versions;
   - `display.technicalMode`: AGET channels.
+* Points of another reconstruction (e.g. a neural network): `display.mlPointsFile`,
+  a text file with one event per line, `runId eventId` then `x y z` [mm] of the vertex and of each
+  track end (`#` lines: comments). The points of the event shown are drawn on the U, V, W projections
+  as magenta diamonds (open: vertex, filled: track ends) with dotted lines, next to the track shown
+  (default OFFLINE, `display.develMode`, and OFFLINE manual reco).
+  A data set can name its own file (`"display": {"mlPointsFile": "..."}`, relative to the JSON file);
+  a data set without it shows no such points.
+* A data set can also give its own `reconstruction` settings, e.g. the ML model of its pressure and beam
+  energy (`"reconstruction": {"tfModelPath": "...", "outputDim": [1, 10], "mlSeed": true}`; `tfModelPath`
+  relative to the JSON file). The automatic reconstruction of that data set then uses them, so one server
+  serves data sets of different pressures; a data set without them uses the start-up settings.
 * Switching manual reco on opens a short help on clicking (with "Do not show again in this
   session": kept for the browser tab session).
 * Manual reconstruction starts from the shown track (the automatic reconstruction, or the track

@@ -151,6 +151,11 @@ private:
   std::string makeRecoText(const Track3D * aTrack) const;
   void addTrackProjection(PanelOverlay & aOverlay, int strip_dir, const Track3D & aTrack) const;
   void addManualRecoOverlay(PanelOverlay & aOverlay, int strip_dir) const;
+  /// display.mlPointsFile: points of the network reconstruction of the current event (vertex, then
+  /// the track ends) drawn on the U, V, W projections as extra markers, to compare with the track shown
+  void addMLPointsOverlay(PanelOverlay & aOverlay, int strip_dir) const;
+  /// reads display.mlPointsFile (no file set: nothing is drawn)
+  void loadMLPoints();
   std::pair<int,int> autozoomBins(const TH1 & aHisto, int iAxis) const;
 
   boost::property_tree::ptree myConfig;
@@ -196,6 +201,9 @@ private:
 
   std::vector<std::pair<double,double>> myEventRate; // (time [s], rate [Hz])
   long long previousEventTime{-1}, previousEventNumber{-1};
+
+  // network points per (runId, eventId): vertex, then 2 or 3 track ends [mm, detector frame]
+  std::map<std::pair<long,long>, std::vector<TVector3>> myMLPoints;
 
   static const std::vector<std::string> eventTypeNames;
 };
