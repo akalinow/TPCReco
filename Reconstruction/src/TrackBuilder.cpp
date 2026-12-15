@@ -68,6 +68,8 @@ TrackBuilder::TrackBuilder(boost::property_tree::ptree& myConfig) {
                                    myConfig.get<double>("reconstruction.dEdxCarbonRangeMargin", 0.1));
 
   myMLTrackBuilder = std::make_shared<TensorflowModel>(myConfig);
+  useMLSeed = myConfig.get<bool>("reconstruction.mlSeed", true);
+  useMLConstraint = myConfig.get<bool>("reconstruction.mlVertexConstraint", true);
 
   // charge gain per setup: track charge -> MeV, and R = Q/(G_raw E_dep) in the dE/dx fit
   dEdxOrientationByR = myConfig.get<bool>("reconstruction.dEdxOrientationByR", false);
@@ -905,7 +907,7 @@ TrackSegment3D TrackBuilder::buildSegment3D(int iTrack2DSeed, bool guiMode){
 
   TrackSegment3D a3DSeed;
   a3DSeed.setGeometry(myGeometryPtr); 
-  if(myMLTrackBuilder->isValid()) {
+  if(myMLTrackBuilder->isValid() && useMLSeed) {
     myMLTrackBuilder->run(myEventPtr);
     a3DSeed.setBiasTangent(myMLTrackBuilder->getBias(),
                            myMLTrackBuilder->getTangent());   
@@ -1090,7 +1092,7 @@ Track3D TrackBuilder::fitEventHypothesis(const Track3D & aTrackCandidate){
   // otherwise no constraint
   bool hasMLVertex = false;
   double mlVertexOffset = 0.0;
-  if(myMLTrackBuilder->isValid()) {
+  if(myMLTrackBuilder->isValid() && useMLConstraint) {
     myMLTrackBuilder->run(myEventPtr);
     mlVertexOffset = (myMLTrackBuilder->getCarbonEnd() - myMLTrackBuilder->getVertex()).Mag();
     hasMLVertex = true;
