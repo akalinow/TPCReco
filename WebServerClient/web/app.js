@@ -19,7 +19,33 @@ const state = {
   cursorFrame: null,
   drag: null,          // clicked point being dragged
   stopped: false,      // the server was stopped with the Exit button
+  heatmaps: new Map(), // zKey -> {x, y, z} of the heatmaps received: the server does not send them again
 };
+
+const HEATMAP_CACHE_SIZE = 24;
+
+/** keys of the heatmaps this browser has (sent with every request) */
+function knownHeatmapKeys() {
+  return Array.from(state.heatmaps.keys());
+}
+
+/** heatmaps with zSame get their data from the cache; new ones are stored. false: a key is missing */
+function resolveHeatmaps(view) {
+  for (const panel of view.panels || []) {
+    if (panel.kind !== 'heatmap' || !panel.zKey) continue;
+    if (panel.zSame) {
+      const cached = state.heatmaps.get(panel.zKey);
+      if (!cached) return false;
+      Object.assign(panel, cached);
+      state.heatmaps.delete(panel.zKey); // most recently used last
+      state.heatmaps.set(panel.zKey, cached);
+    } else {
+      state.heatmaps.set(panel.zKey, { x: panel.x, y: panel.y, z: panel.z });
+      while (state.heatmaps.size > HEATMAP_CACHE_SIZE) state.heatmaps.delete(state.heatmaps.keys().next().value);
+    }
+  }
+  return true;
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,12 +71,15 @@ async function runCommand(cmd, args) {
     const response = await fetch('api/command', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cmd, ...args }),
+      body: JSON.stringify({ cmd, ...args, known: knownHeatmapKeys() }),
     });
     if (response.status === 401) throw new Error('access denied (access token missing or wrong)');
     const reply = await response.json();
     showMessage(reply.ok ? '' : reply.error);
-    if (reply.view) render(reply.view);
+    if (reply.view) {
+      if (resolveHeatmaps(reply.view)) render(reply.view);
+      else await refreshView(true); // a heatmap left the cache meanwhile: get everything
+    }
     return reply.ok;
   } catch (error) {
     showMessage(`Command "${cmd}" failed: ${error.message}`);
@@ -61,9 +90,12 @@ async function runCommand(cmd, args) {
   }
 }
 
-async function refreshView() {
+async function refreshView(full = false) {
   try {
-    render(await getJSON('api/view'));
+    const keys = full ? [] : knownHeatmapKeys();
+    const view = await getJSON(keys.length ? `api/view?known=${keys.join(',')}` : 'api/view');
+    if (!resolveHeatmaps(view)) return refreshView(true);
+    render(view);
   } catch (error) {
     showMessage(error.message);
   }
@@ -169,10 +201,18 @@ function renderPanels(panels, status) {
   panels.forEach((panel, index) => renderPanel(divs[index], panel, index, status));
 }
 
+// log10 of a heatmap, computed once per z array (the same array is reused while the event is shown)
+const logCache = new WeakMap();
+
 function heatmapTrace(panel) {
   let z = panel.z;
   const colorbar = { title: { text: latex(panel.zTitle), side: 'right' }, thickness: 12 };
-  if (panel.logZ) {
+  if (panel.logZ && logCache.has(panel.z)) {
+    const cached = logCache.get(panel.z);
+    z = cached.z;
+    colorbar.tickvals = cached.tickvals;
+    colorbar.ticktext = cached.ticktext;
+  } else if (panel.logZ) {
     let max = -Infinity;
     z = z.map((row) => row.map((v) => {
       if (v === null || v <= 0) return null;
@@ -186,6 +226,7 @@ function heatmapTrace(panel) {
       colorbar.tickvals = ticks;
       colorbar.ticktext = ticks.map((k) => (k < 4 ? String(10 ** k) : `10<sup>${k}</sup>`));
     }
+    logCache.set(panel.z, { z, tickvals: colorbar.tickvals, ticktext: colorbar.ticktext });
   }
   return {
     type: 'heatmap', x: panel.x, y: panel.y, z,
@@ -502,6 +543,7 @@ function updateControls(status) {
   $('btnAddSegment').title = status.reco.mode === '3prong'
     ? 'Click to add a track: two points on the track, each set by coordinates on two projections. The vertex is calculated from the track lines'
     : 'Click to add segments end point. All segments share a common vertex - the starting point of the first segment. Each point is set by coordinates on two projections';
+  $('btnAddSegment').title += ' [A]';
   for (const radio of document.querySelectorAll('input[name="recoMode"]')) {
     radio.checked = radio.value === status.reco.mode;
     radio.disabled = !status.flags.recoMode;
@@ -635,6 +677,75 @@ function installControls() {
   $('btnClearTrack').onclick = () => sendCommand('recoClearTrack');
 
   installOpenDialog();
+  installShortcuts();
+}
+
+// ---------------------------------------------------------------- keyboard shortcuts
+
+const SHORTCUTS = [
+  ['Enter', 'fit the clicked points; when fitted: next event & save'],
+  ['Shift+Enter', 'fit (if needed) and next event & save at once'],
+  ['F', 'fit segments'], ['C', 'clear track'], ['A', 'add segment / track'],
+  ['→ or N', 'next event & save'], ['← or P', 'previous event'],
+  ['M', 'manual reconstruction on / off'], ['2 / 3', '2-prong / 3-prong mode'], ['?', 'this list'],
+];
+
+function showShortcuts() {
+  alertText(`Keyboard shortcuts (not while typing in a box):\n\n${SHORTCUTS.map(([k, t]) => `${k}: ${t}`).join('\n')}`);
+}
+
+function alertText(text) { showMessage(text.replace(/\n+/g, ' | ')); }
+
+/** clicks a button / checkbox as the mouse would (disabled controls do nothing) */
+function press(id) {
+  const element = $(id);
+  if (element && !element.disabled) element.click();
+}
+
+async function fitThenNext() {
+  const reco = state.view?.status?.reco;
+  if (reco?.pendingPoints) {
+    if (!reco.fitEnabled) { showMessage('The clicked points cannot be fitted yet (a segment is not complete).'); return; }
+    if (!await sendCommand('recoFit')) return;
+  }
+  press('btnNext');
+}
+
+function installShortcuts() {
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target;
+    if (target && (target.tagName === 'INPUT' && !['checkbox', 'radio'].includes(target.type) || target.tagName === 'TEXTAREA'
+        || target.tagName === 'SELECT' || target.isContentEditable)) return;
+    if (document.querySelector('dialog[open]')) return;
+    const reco = state.view?.status?.reco;
+    const recoOn = $('chkRecoMode')?.checked;
+    let handled = true;
+    switch (event.key) {
+      case 'Enter':
+        if (event.shiftKey) fitThenNext();
+        else if (recoOn && reco?.pendingPoints) press('btnFitSegments');
+        else press('btnNext');
+        break;
+      case 'f': case 'F': press('btnFitSegments'); break;
+      case 'c': case 'C': press('btnClearTrack'); break;
+      case 'a': case 'A': press('btnAddSegment'); break;
+      case 'ArrowRight': case 'n': case 'N': press('btnNext'); break;
+      case 'ArrowLeft': case 'p': case 'P': press('btnPrevious'); break;
+      case 'm': case 'M': press('chkRecoMode'); break;
+      case '2': document.querySelector('input[name="recoMode"][value="2prong"]')?.click(); break;
+      case '3': document.querySelector('input[name="recoMode"][value="3prong"]')?.click(); break;
+      case '?': showShortcuts(); break;
+      default: handled = false;
+    }
+    if (handled) { event.preventDefault(); target?.blur?.(); }
+  });
+  // the shortcuts in the tooltips of the buttons
+  const tip = { btnFitSegments: 'F / Enter', btnClearTrack: 'C', btnNext: '→ / N / Enter', btnPrevious: '← / P' };
+  for (const [id, keys] of Object.entries(tip)) {
+    const element = $(id);
+    if (element) element.title = `${element.title ? `${element.title} ` : ''}[${keys}]`;
+  }
 }
 
 // ---------------------------------------------------------------- manual reco help
