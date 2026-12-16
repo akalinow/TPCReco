@@ -66,7 +66,7 @@ GEOMETRY_FILES = {
 # (globs; local disk first, NFS copy second), output directory
 CAMPAIGNS = {
     "2022": dict(logbook="/scratch_hdd/akalinow/ELITPC/logbook",
-                 dataDirs=["/scratch_hdd/akalinow/ELITPC/data/HIgs_2022/2022*_extTrg_*",
+                 dataDirs=["/scratch_hdd/akalinow/ELITPC/data/HIgS_2022/2022*_extTrg_*",
                            "/scratch_cmsse/akalinow/ELITPC/data/HIgS_2022/2022*_extTrg_*/*MeV/GRAW"],
                  output="HIgS_2022_runs"),
     "2026": dict(logbook="/scratch_hdd/akalinow/ELITPC/data/HIgS_2026/HIgS_August_2026_exp_notes.xlsx",

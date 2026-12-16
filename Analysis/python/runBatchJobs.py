@@ -197,10 +197,10 @@ mcRunListFile = os.path.join(pythonDir, "HIgS_2022_MC_runs")
 
 ################################################
 # Data location: GRAW files of a run are in <dataPathPrefix>/<dataDirName>/<day directory>,
-# e.g. .../data/HIgs_2022/20220822_extTrg_CO2_130mbar. The day directory is taken from
+# e.g. .../data/HIgS_2022/20220822_extTrg_CO2_130mbar. The day directory is taken from
 # the run list (data_dir); its location in the run list is ignored.
 dataPathPrefix = "/scratch_hdd/akalinow/ELITPC/data"
-dataDirName = "HIgs_2022"
+dataDirName = "HIgS_2022"
 
 def localDataDir(run):
     """data_dir of a run moved under dataPathPrefix/dataDirName ("" if the run has no data)."""

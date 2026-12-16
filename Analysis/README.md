@@ -144,7 +144,7 @@ Edit the settings at the end of [runBatchJobs.py](python/runBatchJobs.py)
 
 ```python
 dataPathPrefix    = "/scratch_hdd/akalinow/ELITPC/data"   # GRAW files in <prefix>/<dataDirName>/<day dir>
-dataDirName       = "HIgs_2022"
+dataDirName       = "HIgS_2022"
 mcOutputDir       = "/scratch_hdd/akalinow/ELITPC/WarsawTPC_Claude/data/HIgS_2022_MC"
 stripResponsePath = ".../MonteCarlo/Modules/StripResponseModel/"   # StripResponseModel_*.root for the MC sigmas
 selectedRunTypes  = ["Physics"]   # "Physics" (data), "MC"
