@@ -24,7 +24,10 @@
     "samplingRate": 25.0
   },
   "beamParameters": {
-    "energy": 8.86
+    "energy": 8.86,
+    "momentumBalanceX": 0.0,
+    "momentumBalanceY": 0.0,
+    "momentumBalanceZ": 0.0
   },
   "controller": {
     "ModuleConfiguration": {

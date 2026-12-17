@@ -89,7 +89,7 @@ ManualRecoTool    state machine of the clicked track reconstruction (port of Mar
       "geometryFile": "..."}, "conditions": {"pressure": "110", ...}, "beamParameters": {"energy": "8.26"}}`;
     * runs: `input.dataFile` (files of the first chunk); ▶ / ◀ continue through the chunks. The
       HIgS 2022 and 2026 runs are made from the logbooks by `Analysis/python/makeRunList.py
-      --campaign 2022|2026` (`Analysis/python/HIgS_2022_runs/`, `HIgS_2026_runs/`, grouped by
+      --campaign 2022|2026` (`resources/HIgS_2022_runs/`, `HIgS_2026_runs/`, grouped by
       campaign; logbook metadata in `run`). Runs without a geometry file for their working point
       cannot be opened;
   * other GRAW runs found in `web.grawDataDirs` (and their subdirectories, one level) without a

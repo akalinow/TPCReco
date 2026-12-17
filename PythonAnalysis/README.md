@@ -30,7 +30,7 @@ Real data, e.g. one chunk of GRAW files (one file per AsAd board):
 ```
 
 A data set JSON (the data sets of `tpcWebGUI`: a run, or an event list with its settings, e.g.
-`Analysis/python/HIgS_2026_runs/*.json` made by `makeRunList.py`) gives the input and the
+`resources/HIgS_2026_runs/*.json` made by `makeRunList.py`) gives the input and the
 `conditions`, `pedestal`, `hitFilter`, `beamParameters` settings. The events of an event list are read
 chunk by chunk from the GRAW files in `input.eventListDataPath`; the output is
 `<output.fileName>_<data set name>.root` when `output.fileName` has no `.root` suffix

@@ -66,6 +66,8 @@ add_subdirectory(WebServerClient)
 if(NOT IS_DIRECTORY ${CMAKE_INSTALL_PREFIX}/resources)
   install(DIRECTORY resources DESTINATION ${CMAKE_INSTALL_PREFIX})
 endif()
+# run data sets (makeRunList.py): installed always, also into an existing resources directory
+install(DIRECTORY resources/HIgS_2022_runs resources/HIgS_2026_runs DESTINATION ${CMAKE_INSTALL_PREFIX}/resources)
 
 install(
   EXPORT TPCRecoTargets

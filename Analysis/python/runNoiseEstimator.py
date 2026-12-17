@@ -6,7 +6,7 @@ Every run with data on disk (run.data_dir not empty) is processed (events drawn 
 Runs with a noise block are skipped unless --force.
 
 Example (inside the TPCReco container):
-  runNoiseEstimator.py HIgS_2022_runs --output /path/to/reports --events 3000 --jobs 8
+  runNoiseEstimator.py ../resources/HIgS_2022_runs --output /path/to/reports --events 3000 --jobs 8
 """
 import argparse, glob, json, os, subprocess, sys, time
 from concurrent.futures import ThreadPoolExecutor

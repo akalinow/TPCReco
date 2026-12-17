@@ -51,7 +51,7 @@
         "group": "input",
         "type": "string",
         "defaultValue": "",
-        "description": "tpcGRAW2ROOT: data set JSON file, as the data sets of tpcWebGUI (web.dataSetDirs, e.g. Analysis/python/HIgS_<year>_runs/*.json): its input (input.dataFile of a run, or input.eventList with input.eventListDataPath) and its conditions, pedestal, hitFilter and beamParameters settings replace those of the configuration. Paths relative to the JSON file directory. Output name <output.fileName>_<data set file name>.root for an event list. Empty: no data set.\nType: string"
+        "description": "tpcGRAW2ROOT: data set JSON file, as the data sets of tpcWebGUI (web.dataSetDirs, e.g. resources/HIgS_<year>_runs/*.json): its input (input.dataFile of a run, or input.eventList with input.eventListDataPath) and its conditions, pedestal, hitFilter and beamParameters settings replace those of the configuration. Paths relative to the JSON file directory. Output name <output.fileName>_<data set file name>.root for an event list. Empty: no data set.\nType: string"
     },
     "recoEventFile":{
         "group": "input",
@@ -758,7 +758,7 @@
         "group": "noiseEstimator",
         "type": "string",
         "defaultValue": "",
-        "description": "Run data-set JSON (Analysis/python/HIgS_<year>_runs/<run>.json): tpcNoiseEstimator takes input.dataFile and input.geometryFile from it and writes its results into the noise block of the file. Empty: input.dataFile and input.geometryFile, no run file update.\nType: string"
+        "description": "Run data-set JSON (resources/HIgS_<year>_runs/<run>.json): tpcNoiseEstimator takes input.dataFile and input.geometryFile from it and writes its results into the noise block of the file. Empty: input.dataFile and input.geometryFile, no run file update.\nType: string"
     },
     "noiseEvents":{
         "group": "noiseEstimator",

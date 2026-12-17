@@ -3,11 +3,11 @@
 """Batch processing of HIgS 2022 data and Monte Carlo with tpcReco / makeMCTrackTree.
 
 Runs are data sets, one JSON file per run (made by makeRunList.py):
-  HIgS_2022_runs/     data runs (makeRunList.py): beam energy, TPC working point,
-                      geometry file and data location of each run
-  HIgS_2022_MC_runs/  MC setups (makeRunList.py --mc, run_type "MC"): the same
-                      sections, plus n_events, n_jobs and a "controller" section
-                      merged onto the MC controller template (input.controllerConfigPath)
+  resources/HIgS_2022_runs/  data runs (makeRunList.py): beam energy, TPC working point,
+                             geometry file and data location of each run
+  python/HIgS_2022_MC_runs/  MC setups (makeRunList.py --mc, run_type "MC"): the same
+                             sections, plus n_events, n_jobs and a "controller" section
+                             merged onto the MC controller template (input.controllerConfigPath)
 
 Data: one tpcReco job per chunk (4 AsAd GRAW files). Outputs are collected
 in resources/HIgS_2022/<E>MeV/ (see finalizeData).
@@ -26,6 +26,16 @@ import os
 import re
 import json
 import glob
+
+
+def resourcesDir():
+    """resources/ with the run data sets: of the installation (<install>/python/../resources)
+    or of the source tree (Analysis/python/../../resources)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(here, "..", "resources"), os.path.join(here, "..", "..", "resources")):
+        if os.path.isdir(path):
+            return os.path.normpath(path)
+    return os.path.normpath(os.path.join(here, "..", "..", "resources"))
 import time
 import shutil
 from fileLoop import *
@@ -192,7 +202,7 @@ def waitForSlot():
 # Data sets: data runs from the HIgS 2022 logbooks (makeRunList.py) and MC setups
 # (makeRunList.py --mc; can be edited by hand, e.g. n_events or the controller section).
 pythonDir = os.path.dirname(os.path.abspath(__file__))
-runListFile = os.path.join(pythonDir, "HIgS_2022_runs")
+runListFile = os.path.join(resourcesDir(), "HIgS_2022_runs")
 mcRunListFile = os.path.join(pythonDir, "HIgS_2022_MC_runs")
 
 ################################################

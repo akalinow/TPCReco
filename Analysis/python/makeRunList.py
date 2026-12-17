@@ -9,7 +9,7 @@ the logged TPC working point (pressure, drift voltage, sampling rate), and
 locates the GRAW files of each run in the data directories.
 
 Writes one JSON file per run (<run_id>.json, ':' replaced by '-') to the output
-directory. Each file is a tpcWebGUI data set (Open dialog, web.dataSetDirs) and
+directory (default: resources/HIgS_<campaign>_runs/). Each file is a tpcWebGUI data set (Open dialog, web.dataSetDirs) and
 the run list of the batch scripts (tpc_utils.readRunList):
   name, description  - shown in the tpcWebGUI Open dialog
   run                - logbook metadata (run_id, campaign, run_type, quality,
@@ -27,7 +27,10 @@ of the good Physics runs, to HIgS_<campaign>_MC_runs/ (runBatchJobs.py, run_type
   input              - geometryFile, controllerConfigPath (MC controller template in config/)
   conditions, beamParameters - as for the data
   controller         - settings merged onto the controller template (see MC_DEFAULTS): gamma energy,
-                       gas pressure, strip response sigmas. Machine dependent paths (geometry,
+                       gas pressure, strip response sigmas, and the measured strip time response
+                       (TPCDigitizerSRC peakingTime, timeTailFraction, timeTailTau) from the "timeResponse"
+                       block of the data runs of the same working point (setTimeResponse.py); without it
+                       the defaults of the template (232 ns, no tail). Machine dependent paths (geometry,
                        strip response files) are set by runBatchJobs.py.
 Existing MC files of the same setups are overwritten, other files in the directory are kept.
 
@@ -47,6 +50,16 @@ import zipfile
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../Utilities/python"))
 from tpc_utils import getRunChunks
+
+
+def resourcesDir():
+    """resources/ with the run data sets: of the installation (<install>/python/../resources)
+    or of the source tree (Analysis/python/../../resources)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for path in (os.path.join(here, "..", "resources"), os.path.join(here, "..", "..", "resources")):
+        if os.path.isdir(path):
+            return os.path.normpath(path)
+    return os.path.normpath(os.path.join(here, "..", "..", "resources"))
 
 ################################################################
 ################################################################
@@ -287,8 +300,29 @@ def mcSetupName(energy, pressure, driftV):
     return "{:g}MeV_{:g}mbar_{:g}V".format(energy, pressure, driftV)
 ################################################################
 ################################################################
-def toMCDataSet(run, campaign):
-    """MC data set for the setup of a (good Physics) run; None if no strip response sigmaZ for the pressure."""
+def timeResponses(runsDir):
+    """geometry file -> "timeResponse" block of the data runs in runsDir (setTimeResponse.py); one per working point"""
+    out = {}
+    for fileName in sorted(glob.glob(os.path.join(runsDir, "*.json"))):
+        try:
+            with open(fileName) as f:
+                dataSet = json.load(f)
+        except (OSError, ValueError):
+            continue
+        block = dataSet.get("timeResponse")
+        geometry = dataSet.get("run", {}).get("geometry_file")
+        if block and geometry:
+            if geometry in out and out[geometry]["TPCDigitizerSRC"] != block["TPCDigitizerSRC"]:
+                print("WARNING: different timeResponse blocks for {} ({} and {}), using the first".format(
+                    geometry, out[geometry]["measuredRun"], block["measuredRun"]))
+                continue
+            out.setdefault(geometry, block)
+    return out
+################################################################
+################################################################
+def toMCDataSet(run, campaign, timeResponse=None):
+    """MC data set for the setup of a (good Physics) run; None if no strip response sigmaZ for the pressure.
+    timeResponse: "timeResponse" block of the data runs of the working point (or None)."""
     d = MC_DEFAULTS
     energy, pressure, driftV = run["beam_energy_MeV"], run["pressure_mbar"], run["drift_V"]
     sigmaZ = d["sigmaZByPressure"].get(int(round(pressure)))
@@ -317,12 +351,16 @@ def toMCDataSet(run, campaign):
                 "parameters": {"meanE": energy, "sigmaE": sigmaE}}}}},
             "GeantSim": {"gas_mixture": {"co2": pressure/1000.0}},           # [bar]
             "ToyIonizationSimulator": {"Pressure": pressure/1000.0},        # [bar]
-            "TPCDigitizerSRC": {"sigmaXY": d["sigmaXY"], "sigmaZ": sigmaZ}}},
+            "TPCDigitizerSRC": dict({"sigmaXY": d["sigmaXY"], "sigmaZ": sigmaZ},
+                                    **(timeResponse["TPCDigitizerSRC"] if timeResponse else {}))}},
+        **({"timeResponse": {k: timeResponse[k] for k in ("measuredRun", "reference", "date")}} if timeResponse else {}),
     }
 ################################################################
 ################################################################
-def writeMCDataSets(runs, campaign, output):
-    """One MC data set per (energy, pressure, drift voltage) of the good Physics runs."""
+def writeMCDataSets(runs, campaign, output, runsDir):
+    """One MC data set per (energy, pressure, drift voltage) of the good Physics runs.
+    runsDir: data run files with the "timeResponse" blocks."""
+    measured = timeResponses(runsDir)
     setups = {}
     for run in runs:
         if run["run_type"] != "Physics" or run["quality"] != "good" or not run["geometry_file"]:
@@ -331,7 +369,7 @@ def writeMCDataSets(runs, campaign, output):
     os.makedirs(output, exist_ok=True)
     nWritten = 0
     for key in sorted(setups):
-        dataSet = toMCDataSet(setups[key], campaign)
+        dataSet = toMCDataSet(setups[key], campaign, measured.get(setups[key]["geometry_file"]))
         if dataSet is None:
             print("WARNING: no strip response sigmaZ for {:g} mbar, no MC for setup {}".format(
                 key[1], mcSetupName(*key)))
@@ -354,7 +392,9 @@ def main():
     defaults = CAMPAIGNS[args.campaign]
     logbook = args.logbook or defaults["logbook"]
     outputName = "HIgS_{}_MC_runs".format(args.campaign) if args.mc else defaults["output"]
-    args.output = args.output or os.path.join(os.path.dirname(os.path.abspath(__file__)), outputName)
+    # data runs: resources/HIgS_<campaign>_runs/; MC setups: HIgS_<campaign>_MC_runs/ next to this script
+    outputDir = os.path.dirname(os.path.abspath(__file__)) if args.mc else resourcesDir()
+    args.output = args.output or os.path.join(outputDir, outputName)
     dataDirs = args.dataDir or defaults["dataDirs"]
 
     if args.campaign == "2022":
@@ -384,26 +424,29 @@ def main():
                 run["run_id"], run["n_chunks_logbook"], run["n_chunks_found"]))
 
     if args.mc:
-        writeMCDataSets(runs, args.campaign, args.output)
+        writeMCDataSets(runs, args.campaign, args.output,
+                        os.path.join(resourcesDir(), defaults["output"]))
         return
 
     os.makedirs(args.output, exist_ok=True)
-    # results of tpcNoiseEstimator (the "noise" block) are kept when the files are rewritten
+    # results of tpcNoiseEstimator (the "noise" block) and of setTimeResponse.py ("timeResponse") are kept when the
+    # files are rewritten
+    KEPT_BLOCKS = ("noise", "timeResponse")
     kept = {}
     for oldFile in glob.glob(os.path.join(args.output, "*.json")):  # runs removed from the logbook
         try:
             with open(oldFile) as f:
                 old = json.load(f)
-            if "noise" in old:
-                kept[os.path.basename(oldFile)] = old["noise"]
+            blocks = {k: old[k] for k in KEPT_BLOCKS if k in old}
+            if blocks:
+                kept[os.path.basename(oldFile)] = blocks
         except (OSError, ValueError):
             pass
         os.remove(oldFile)
     for run in runs:
         fileName = os.path.join(args.output, run["run_id"].replace(":", "-") + ".json")
         dataSet = toDataSet(run)
-        if os.path.basename(fileName) in kept:
-            dataSet["noise"] = kept[os.path.basename(fileName)]
+        dataSet.update(kept.get(os.path.basename(fileName), {}))
         with open(fileName, "w") as f:
             json.dump(dataSet, f, indent=2)
             f.write("\n")

@@ -16,8 +16,8 @@ cd <build>/resources
 | Directory   | Content |
 |-------------|---------|
 | `bin/`      | sources of the command line programs (table below) |
-| `python/`   | batch drivers: `makeRunList.py`, `runBatchJobs.py` (data and MC), `runNoiseEstimator.py` |
-| `python/HIgS_2022_runs/`, `python/HIgS_2026_runs/` | per-run data sets (one JSON file per run), made by `makeRunList.py` |
+| `python/`   | batch drivers: `makeRunList.py`, `runBatchJobs.py` (data and MC), `runNoiseEstimator.py`, `setTimeResponse.py` |
+| `../resources/HIgS_2022_runs/`, `../resources/HIgS_2026_runs/` | per-run data sets (one JSON file per run), made by `makeRunList.py`; in the top-level `resources/`, installed to `<install>/resources/` |
 | `python/HIgS_2022_MC_runs/` | MC setups (one JSON file per setup), made by `makeRunList.py --mc` |
 | `config/`   | configs for `recoEventsAnalysis`, `rawPedestalAnalysis`, cuts |
 | `examples/` | ROOT macros for plotting the program outputs |
@@ -98,8 +98,8 @@ The batch driver does not scan directories: it reads per-run data sets made from
 logbooks by [makeRunList.py](python/makeRunList.py):
 
 ```Bash
-../python/makeRunList.py --campaign 2022        # -> python/HIgS_2022_runs/
-../python/makeRunList.py --campaign 2026        # -> python/HIgS_2026_runs/
+../python/makeRunList.py --campaign 2022        # -> resources/HIgS_2022_runs/
+../python/makeRunList.py --campaign 2026        # -> resources/HIgS_2026_runs/
 ../python/makeRunList.py --campaign 2022 --mc   # -> python/HIgS_2022_MC_runs/
 ```
 
@@ -136,6 +136,24 @@ changed per setup, e.g. the angular distributions in `Reactions`. The defaults (
 beam energy spread, strip response σ per pressure) are in `MC_DEFAULTS` of `makeRunList.py`.
 `--mc` overwrites the files of the generated setups and keeps other files in the directory,
 so hand-made MC data sets can live there too.
+
+**Measured strip time response.** The run files may carry a `timeResponse` block (written by
+[setTimeResponse.py](python/setTimeResponse.py) for all runs of one working point, i.e. one geometry file; kept by
+`makeRunList.py` when the run files are rewritten, like the `noise` block of `runNoiseEstimator.py`):
+
+```Bash
+../python/setTimeResponse.py --run 2022-04-12T08-03-44 --peakingTime 347 --tailFraction 0.056 --tailTau 3220 \
+                             --fit '{"peakingTime_err": 4, "chi2ndf": 13.9}'
+```
+
+`timeResponse.TPCDigitizerSRC` holds the digitizer settings (`peakingTime` [ns], `timeTailFraction`, `timeTailTau`
+[ns]; see `MonteCarlo/Modules/README.md`), `timeResponse.fit` the measurement. `makeRunList.py --mc` copies
+`timeResponse.TPCDigitizerSRC` of the data runs of the same working point into the `controller` section of the MC
+setups (and the source run into their `timeResponse` section); setups of working points without a measurement keep
+the template values (232 ns, no tail). A `peakingTime` other than 232 ns needs strip response files
+`StripResponseModel_..._P<peakingTime>ns.root` in `stripResponsePath`. Current values (HIgS 2022,
+WarsawTPC_Claude/code/11_crosstalk.ipynb, 17 Dec 2026): 130 mbar / 1764 V 409 ns, 6.5 %, 4.23 µs; 190 mbar / 3332 V
+347 ns, 5.6 %, 3.22 µs; 250 mbar / 2744 V 357 ns, 7.3 %, 4.65 µs.
 
 ### 2. Processing: `runBatchJobs.py`
 
@@ -245,7 +263,7 @@ chunks are found next to the chunk-0 files of the run JSON), all entries if the 
 spectrum (lags ≤ 40), `noiseScaleUVW` = σ per direction / σ.
 
 ```Bash
-../bin/tpcNoiseEstimator --noiseEstimator.noiseRunFile ../python/HIgS_2022_runs/2022-04-12T08-03-44.json \
+../bin/tpcNoiseEstimator --noiseEstimator.noiseRunFile HIgS_2022_runs/2022-04-12T08-03-44.json \
     --noiseEstimator.noiseEvents 3000 --noiseEstimator.noiseOutputDir noise
 ```
 
@@ -260,5 +278,5 @@ Output:
 Options: group `noiseEstimator` (`tpcNoiseEstimator --help`). Without `noiseRunFile` the input is
 `input.dataFile`/`input.geometryFile` and no run file is written. `noisePathMap` (`OLD=NEW,...`) replaces prefixes
 of the data paths in the run JSON (other machines). About 0.6 s per event (3000 events: ~30 min per run).
-All runs with data, in parallel: `../python/runNoiseEstimator.py ../python/HIgS_2022_runs --output noise --jobs 8`
+All runs with data, in parallel: `../python/runNoiseEstimator.py HIgS_2022_runs --output noise --jobs 8`
 (runs with a `noise` block are skipped unless `--force`; `--events`, `--pathMap`).

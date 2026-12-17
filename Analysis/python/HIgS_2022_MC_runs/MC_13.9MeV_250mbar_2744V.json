@@ -24,7 +24,10 @@
     "samplingRate": 12.5
   },
   "beamParameters": {
-    "energy": 13.9
+    "energy": 13.9,
+    "momentumBalanceX": 0.0,
+    "momentumBalanceY": 0.0,
+    "momentumBalanceZ": 0.0
   },
   "controller": {
     "ModuleConfiguration": {
@@ -51,8 +54,16 @@
       },
       "TPCDigitizerSRC": {
         "sigmaXY": 1.0,
-        "sigmaZ": 0.85
+        "sigmaZ": 0.85,
+        "peakingTime": 357,
+        "timeTailFraction": 0.073,
+        "timeTailTau": 4650.0
       }
     }
+  },
+  "timeResponse": {
+    "measuredRun": "2022-04-13T09-50-40",
+    "reference": "WarsawTPC_Claude/code/11_crosstalk.ipynb, section 10",
+    "date": "2026-12-17 16:09"
   }
 }

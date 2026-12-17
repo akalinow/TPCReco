@@ -6,7 +6,7 @@
 #include <boost/property_tree/ptree.hpp>
 
 /// Data set: a JSON file describing the input of a job (the data sets of tpcWebGUI, web.dataSetDirs),
-/// e.g. Analysis/python/HIgS_<year>_runs/*.json made by makeRunList.py:
+/// e.g. resources/HIgS_<year>_runs/*.json made by makeRunList.py:
 ///
 ///   "name", "description"                     (optional)
 ///   "input":  "eventList" + "eventListDataPath"  (an event list: GRAW chunks found by run id)
