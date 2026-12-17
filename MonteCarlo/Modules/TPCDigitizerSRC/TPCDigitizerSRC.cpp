@@ -3,6 +3,8 @@
 #include "TPCReco/ConfigManager.h"
 #include "TRandom.h"
 #include <cmath>
+#include <map>
+#include <vector>
 
 namespace fs = boost::filesystem;
 
@@ -67,6 +69,22 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Init(boost::property_tree::ptree conf
     haloFractionL = optional("haloFractionL"); haloSigmaL = optional("haloSigmaL");
     if(haloFractionT<0 || haloFractionT>1 || haloFractionL<0 || haloFractionL>1 || haloSigmaT<0 || haloSigmaL<0)
         throw std::runtime_error("TPCDigitizerSRC: invalid halo settings");
+    timeTailFraction = optional("timeTailFraction");
+    timeTailTau = optional("timeTailTau");
+    if(timeTailFraction<0 || timeTailFraction>1 || timeTailTau<0 || (timeTailFraction>0 && timeTailTau==0))
+        throw std::runtime_error("TPCDigitizerSRC: invalid time tail settings (timeTailFraction in [0,1], timeTailTau > 0 [ns])");
+    tailKernel.clear();
+    if(timeTailFraction>0){
+        const double cellNs = 1000.0 / geometry->GetSamplingRate(); // [ns]
+        const int nCellsTail = geometry->GetAgetNtimecells();
+        double sum = 0;
+        for(int i = 0; i < nCellsTail; i++){
+            const double v = std::exp(-i * cellNs / timeTailTau);
+            if(v < 1e-6) break;
+            tailKernel.push_back(v); sum += v;
+        }
+        for(auto &v : tailKernel) v /= sum;
+    }
     return fwk::VModule::eSuccess;
 }
 
@@ -125,9 +143,41 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Process(ModuleExchangeSpace &event) {
 	    }
         }
     }
+    if(!tailKernel.empty()){
+        applyTimeTail(*currentPEventTPC);
+        if(enableSimHitsPerTrack) for(auto &tp : event.trackPEvt) applyTimeTail(tp);
+    }
     currentPEventTPC->SetEventInfo(*aEventInfo);
     event.eventInfo = *aEventInfo;
     return fwk::VModule::eSuccess;
+}
+
+void TPCDigitizerSRC::applyTimeTail(PEventTPC &aEvent) const {
+    // waveforms per channel from the charge map, then add (q * e - q) * timeTailFraction
+    const int nCellsMax = geometry->GetAgetNtimecells();
+    std::map<std::tuple<int, int, int>, std::vector<double>> waveforms;
+    for(const auto &it : aEvent.GetChargeMap()){
+        const int cell = std::get<3>(it.first);
+        if(cell < 0 || cell >= nCellsMax || it.second == 0) continue;
+        auto &w = waveforms[std::make_tuple(std::get<0>(it.first), std::get<1>(it.first), std::get<2>(it.first))];
+        if(w.empty()) w.assign(nCellsMax, 0.0);
+        w[cell] += it.second;
+    }
+    const int K = static_cast<int>(tailKernel.size());
+    std::vector<double> delta(nCellsMax);
+    for(const auto &it : waveforms){
+        const auto &q = it.second;
+        std::fill(delta.begin(), delta.end(), 0.0);
+        for(int c = 0; c < nCellsMax; c++){
+            if(q[c] == 0) continue;
+            const double a = timeTailFraction * q[c];
+            delta[c] -= a;
+            for(int j = 0; j < K && c + j < nCellsMax; j++) delta[c + j] += a * tailKernel[j];
+        }
+        auto strip = geometry->GetStripByDir(std::get<0>(it.first), std::get<1>(it.first), std::get<2>(it.first));
+        if(!strip) continue;
+        for(int c = 0; c < nCellsMax; c++) if(delta[c] != 0) aEvent.AddValByStrip(strip, c, delta[c]);
+    }
 }
 
 fwk::VModule::EResultFlag TPCDigitizerSRC::Finish() {

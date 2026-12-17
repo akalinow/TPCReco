@@ -411,7 +411,10 @@ Configuration template:
   "haloFractionT": {},
   "haloSigmaT": {},
   "haloFractionL": {},
-  "haloSigmaL": {}
+  "haloSigmaL": {},
+  "driftAttachment": {},
+  "timeTailFraction": {},
+  "timeTailTau": {}
 }
 ```
 
@@ -424,7 +427,10 @@ where:
 * `"MeVToChargeScale"` - `float`, number of ADC counts per MeV
 * `"th2PolyPartitionX"` - `int`, repartition parameter for `TH2Poly` in `GeometryTPC`, X_DET direction
 * `"th2PolyPartitionY"` - `int`, repartition parameter for `TH2Poly` in `GeometryTPC`, Y_DET direction
-* `"peakingTime"` - `float`, peaking time of AGET electronics in nanoseconds (0 or 232 ns)
+* `"peakingTime"` - `float`, peaking time of AGET electronics in nanoseconds (0 or e.g. 232 ns); selects the strip
+  response file (`..._P<peakingTime>ns.root`), whose time part is the AGET shape (t/τ)³ exp(-3t/τ) sin(t/τ), t < πτ.
+  Measured effective values of the HIgS 2022 data: 409 / 347 / 357 ns at 130 / 190 / 250 mbar ("timeResponse" block
+  of the run JSON files, see below)
 * `"nStrips"` - `int`, number of neighbouring strips considered during UVW projection
 * `"nCells"` - `int`, number of neighbouring cells considered during UVW projection
 * `"nPads"` - `int`, number of neighbouring pads considered during UVW projection
@@ -449,6 +455,21 @@ diffusion: about 7-8 % of the charge with a total width of about 2.2 mm (transve
 noise). A halo sub-charge has the width sqrt(D^2 d + haloSigma^2) before the strip response. With the halo the hits
 are split into `driftSubCharges` sub-charges also when the drift diffusion is off; without it no extra random numbers
 are drawn (same events as before for a given seed).
+* `"driftAttachment"` - `float`, optional (default 0 = off), electron attachment along the drift in 1/cm: every
+  deposit is scaled by exp(-`driftAttachment` * d), with d the physical drift distance defined above (also when the
+  diffusion and the halo are off). No random numbers are drawn, so the events are the same as without it apart from
+  the charge. It changes the collected charge (energy from charge, dE/dx) and leaves the shape of the charge profiles
+  unchanged, except through the hit thresholds.
+* `"timeTailFraction"`, `"timeTailTau"` - `float`, optional (default 0 = off), slow tail of the strip time response:
+  after all deposits of the event are added, every channel waveform q(t) becomes
+  (1 - `timeTailFraction`) q(t) + `timeTailFraction` (q * e)(t), with e the causal exponential exp(-t/`timeTailTau`)
+  (`timeTailTau` in ns) normalised to unit sum over the time cells. The charge is conserved except for the part of the
+  tail beyond the last time cell. The fast part of the response (AGET shape, `peakingTime`) stays in the strip response
+  file. Measured on the HIgS 2022 data (pulses of tracks nearly parallel to the readout plane, chip crosstalk
+  subtracted; WarsawTPC_Claude/code/11_crosstalk.ipynb, 17 Dec 2026): 6.5 / 5.6 / 7.3 % of the charge with 4.2 / 3.2 /
+  4.7 µs at 130 / 190 / 250 mbar. The values per working point are kept in the `"timeResponse"` block of the run JSON
+  files (`Analysis/python/setTimeResponse.py`); `makeRunList.py --mc` copies them (with `peakingTime`) into the MC data
+  sets of the same working point. Applied also to the per-track events of Track3DBuilder.
 
 ## TPCNoiseGenerator
 

@@ -50,6 +50,15 @@ private:
     double haloFractionL{0}, haloSigmaL{0};
     // optional electron attachment along the drift (default off): charge *= exp(-driftAttachment * d), d as above [cm]
     double driftAttachment{0}; // [1/cm]
+    // optional slow tail of the strip time response (default off): after all charges of the event are added, every
+    // channel waveform q(t) becomes (1 - timeTailFraction) q(t) + timeTailFraction (q * e)(t), with e(t) the causal
+    // exponential exp(-t/timeTailTau) normalised to unit sum over the time cells. The fast part (AGET shape with
+    // peakingTime) is in the strip response file. Measured on the HIgS 2022 data (WarsawTPC_Claude/code/11_crosstalk.ipynb,
+    // 17 Dec 2026): 5.6-7.3 % of the charge, 3.2-4.7 us. Values per working point: "timeResponse" block of the run JSONs.
+    double timeTailFraction{0};
+    double timeTailTau{0};     // [ns]
+    std::vector<double> tailKernel; // per time cell, unit sum
+    void applyTimeTail(PEventTPC &aEvent) const;
 
     REGISTER_MODULE(TPCDigitizerSRC)
 };
