@@ -414,7 +414,8 @@ Configuration template:
   "haloSigmaL": {},
   "driftAttachment": {},
   "timeTailFraction": {},
-  "timeTailTau": {}
+  "timeTailTau": {},
+  "subtractResponseDelay": {}
 }
 ```
 
@@ -470,6 +471,13 @@ are drawn (same events as before for a given seed).
   4.7 µs at 130 / 190 / 250 mbar. The values per working point are kept in the `"timeResponse"` block of the run JSON
   files (`Analysis/python/setTimeResponse.py`); `makeRunList.py --mc` copies them (with `peakingTime`) into the MC data
   sets of the same working point. Applied also to the per-track events of Track3DBuilder.
+* `"subtractResponseDelay"` - `bool`, optional (default false): the mean delay of the time kernel of the strip response
+  file (7.75 time cells for 232 ns, 11.6 / 13.7 cells for 347 / 409 ns at 25 MHz) is subtracted from Z_DET of every
+  deposit where the charge is put (the drift distance for diffusion and attachment is unchanged). TriggerSimulator
+  places the first energy deposit at `TriggerArrival` of the window, while the signal appears later by the response
+  delay; in the data the trigger fires on the signal. With this option the first signal is at `TriggerArrival`, as in
+  the data (HIgS 2022 nearly horizontal tracks: first-arrival Z_DET of the MC 1.4-3.4 mm late without it). The slow
+  tail is not part of the delay. Set by `makeRunList.py --mc` together with the measured time response.
 
 ## TPCNoiseGenerator
 

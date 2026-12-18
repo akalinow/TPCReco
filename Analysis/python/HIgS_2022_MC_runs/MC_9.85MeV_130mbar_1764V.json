@@ -57,13 +57,14 @@
         "sigmaZ": 1.2,
         "peakingTime": 409,
         "timeTailFraction": 0.065,
-        "timeTailTau": 4230.0
+        "timeTailTau": 4230.0,
+        "subtractResponseDelay": true
       }
     }
   },
   "timeResponse": {
     "measuredRun": "2022-08-22T22-03-11",
     "reference": "WarsawTPC_Claude/code/11_crosstalk.ipynb, section 10",
-    "date": "2026-12-17 16:09"
+    "date": "2026-12-18 08:39"
   }
 }

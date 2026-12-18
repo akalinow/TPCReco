@@ -149,7 +149,7 @@
     "measuredRun": "2022-04-13T09-50-40",
     "method": "template of strip pulses of tracks nearly parallel to the readout plane, chip crosstalk subtracted; fit: AGET shape (peaking time) x Gauss, plus exponential tail",
     "reference": "WarsawTPC_Claude/code/11_crosstalk.ipynb, section 10",
-    "date": "2026-12-17 16:09",
+    "date": "2026-12-18 08:39",
     "fit": {
       "peakingTime": 357,
       "tailFraction": 0.073,
@@ -165,7 +165,8 @@
     "TPCDigitizerSRC": {
       "peakingTime": 357,
       "timeTailFraction": 0.073,
-      "timeTailTau": 4650.0
+      "timeTailTau": 4650.0,
+      "subtractResponseDelay": true
     }
   }
 }

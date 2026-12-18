@@ -59,6 +59,15 @@ private:
     double timeTailTau{0};     // [ns]
     std::vector<double> tailKernel; // per time cell, unit sum
     void applyTimeTail(PEventTPC &aEvent) const;
+    // optional (default off): subtract the mean electronics delay of the strip response from the Z_DET of every deposit
+    // (only where the charge is put; the physical drift distance for diffusion and attachment is unchanged). The
+    // TriggerSimulator places the first energy deposit at TriggerArrival of the window, but the signal appears later by
+    // the delay of the time response (mean of the time kernel of the response file: 7.75 cells for 232 ns, 11.6 /
+    // 13.7 cells for 347 / 409 ns at 25 MHz); in the data the trigger fires on the signal. With this option the first
+    // signal is at TriggerArrival, as in the data (HIgS 2022 flat tracks: first-arrival z of the MC 1.4-3.4 mm late
+    // without it, 18 Dec 2026). The tail (timeTailFraction) is not included in the delay.
+    bool subtractResponseDelay{false};
+    double responseDelayMM{0}; // [mm] mean delay of the time kernel
 
     REGISTER_MODULE(TPCDigitizerSRC)
 };

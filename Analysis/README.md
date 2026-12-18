@@ -147,7 +147,7 @@ so hand-made MC data sets can live there too.
 ```
 
 `timeResponse.TPCDigitizerSRC` holds the digitizer settings (`peakingTime` [ns], `timeTailFraction`, `timeTailTau`
-[ns]; see `MonteCarlo/Modules/README.md`), `timeResponse.fit` the measurement. `makeRunList.py --mc` copies
+[ns], `subtractResponseDelay`: the MC trigger refers to the signal; see `MonteCarlo/Modules/README.md`), `timeResponse.fit` the measurement. `makeRunList.py --mc` copies
 `timeResponse.TPCDigitizerSRC` of the data runs of the same working point into the `controller` section of the MC
 setups (and the source run into their `timeResponse` section); setups of working points without a measurement keep
 the template values (232 ns, no tail). A `peakingTime` other than 232 ns needs strip response files

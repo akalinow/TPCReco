@@ -2,6 +2,8 @@
 #include "boost/core/null_deleter.hpp"
 #include "TPCReco/ConfigManager.h"
 #include "TRandom.h"
+#include "TH1D.h"
+#include <iostream>
 #include <cmath>
 #include <map>
 #include <vector>
@@ -85,6 +87,22 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Init(boost::property_tree::ptree conf
         }
         for(auto &v : tailKernel) v /= sum;
     }
+    subtractResponseDelay = config.get_optional<bool>("subtractResponseDelay").value_or(false);
+    responseDelayMM = 0;
+    if(subtractResponseDelay){
+        // mean of the time kernel: response per relative time cell averaged over the charge position within the cell
+        double sum = 0, sumD = 0;
+        for(int d = -calculator->getDeltaTimecells(); d <= calculator->getDeltaTimecells(); d++){
+            auto h = calculator->getTimeResponseHistogram(d);
+            if(!h || h->GetNbinsX() < 1) continue;
+            const double v = h->Integral() / h->GetNbinsX();
+            sum += v; sumD += d * v;
+        }
+        if(!(sum > 0)) throw std::runtime_error("TPCDigitizerSRC: subtractResponseDelay: no time response in the strip response file");
+        responseDelayMM = sumD / sum * geometry->GetTimeBinWidth();
+        std::cout << "TPCDigitizerSRC: mean delay of the time response " << sumD / sum << " time cells = "
+                  << responseDelayMM << " mm, subtracted from Z_DET of the deposits" << std::endl;
+    }
     return fwk::VModule::eSuccess;
 }
 
@@ -131,14 +149,15 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Process(ModuleExchangeSpace &event) {
 		  // halo: no random numbers drawn when disabled (same events as before for a given seed)
 		  const double wL = (haloL && gRandom->Uniform() < haloFractionL) ? hL : sL;
 		  const double wT = (haloT && gRandom->Uniform() < haloFractionT) ? hT : sT;
-		  TVector3 p(gRandom->Gaus(pos.X(), wT), gRandom->Gaus(pos.Y(), wT), gRandom->Gaus(pos.Z(), wL));
+		  TVector3 p(gRandom->Gaus(pos.X(), wT), gRandom->Gaus(pos.Y(), wT), gRandom->Gaus(pos.Z() - responseDelayMM, wL));
 		  calculator->addCharge(p, q, currentPEventTPC);
 		  if(enableSimHitsPerTrack) calculator->addCharge(p, q, trackPEventTPC);
 		}
 	      } else {
-		calculator->addCharge(pos, survive * edep * MeVToChargeScale, currentPEventTPC);
+		const TVector3 p(pos.X(), pos.Y(), pos.Z() - responseDelayMM);
+		calculator->addCharge(p, survive * edep * MeVToChargeScale, currentPEventTPC);
 		// used by Track3DBuilder to store true RecHits per individual generator level TrackSegment3D
-		if(enableSimHitsPerTrack) calculator->addCharge(pos, survive * edep * MeVToChargeScale, trackPEventTPC);
+		if(enableSimHitsPerTrack) calculator->addCharge(p, survive * edep * MeVToChargeScale, trackPEventTPC);
 	      }
 	    }
         }
