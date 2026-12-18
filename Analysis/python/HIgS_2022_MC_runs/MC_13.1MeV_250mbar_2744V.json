@@ -59,12 +59,15 @@
         "timeTailFraction": 0.073,
         "timeTailTau": 4650.0,
         "subtractResponseDelay": true
+      },
+      "TriggerSimulator": {
+        "TriggerThreshold": 0.12
       }
     }
   },
   "timeResponse": {
     "measuredRun": "2022-04-13T09-50-40",
     "reference": "WarsawTPC_Claude/code/11_crosstalk.ipynb, section 10",
-    "date": "2026-12-18 08:39"
+    "date": "2026-12-18 09:29"
   }
 }

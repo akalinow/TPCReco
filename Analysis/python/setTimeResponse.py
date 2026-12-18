@@ -7,6 +7,7 @@ TPCDigitizerSRC settings that reproduce it in the MC:
   timeResponse.TPCDigitizerSRC  - peakingTime [ns] (AGET shape of the strip response file),
                                   timeTailFraction, timeTailTau [ns] (slow exponential tail added by the digitizer),
                                   subtractResponseDelay (the MC trigger refers to the signal; --keepResponseDelay: off)
+  timeResponse.TriggerSimulator - TriggerThreshold [MeV] of the model of the data trigger (--triggerThreshold)
   timeResponse.fit              - the measured parameters with errors and the fit quality
   timeResponse.measuredRun, method, date, reference
 makeRunList.py keeps the block when it rewrites the run files, and with --mc copies timeResponse.TPCDigitizerSRC of
@@ -50,6 +51,8 @@ def main():
     parser.add_argument("--runs", default=os.path.join(resourcesDir(), "HIgS_2022_runs"),
                         help="directory with the run JSON files")
     parser.add_argument("--only", action="store_true", help="write only to --run, not to the whole working point")
+    parser.add_argument("--triggerThreshold", type=float, default=0,
+                        help="[MeV] TriggerSimulator.TriggerThreshold (model of the data trigger), 0: not set")
     parser.add_argument("--keepResponseDelay", action="store_true",
                         help="do not set TPCDigitizerSRC.subtractResponseDelay (default: set, i.e. the MC trigger refers "
                              "to the signal, not to the energy deposit, as in the data)")
@@ -70,6 +73,8 @@ def main():
         "TPCDigitizerSRC": {"peakingTime": args.peakingTime, "timeTailFraction": args.tailFraction,
                             "timeTailTau": args.tailTau, "subtractResponseDelay": not args.keepResponseDelay},
     }
+    if args.triggerThreshold > 0:
+        block["TriggerSimulator"] = {"TriggerThreshold": args.triggerThreshold}
     files = [refFile] if args.only else sorted(glob.glob(os.path.join(args.runs, "*.json")))
     nWritten = 0
     for fileName in files:

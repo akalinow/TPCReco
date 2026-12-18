@@ -39,7 +39,7 @@
     "measuredRun": "2022-04-12T08-03-44",
     "method": "template of strip pulses of tracks nearly parallel to the readout plane, chip crosstalk subtracted; fit: AGET shape (peaking time) x Gauss, plus exponential tail",
     "reference": "WarsawTPC_Claude/code/11_crosstalk.ipynb, section 10",
-    "date": "2026-12-18 08:39",
+    "date": "2026-12-18 09:29",
     "fit": {
       "peakingTime": 347,
       "tailFraction": 0.056,
@@ -57,6 +57,9 @@
       "timeTailFraction": 0.056,
       "timeTailTau": 3220.0,
       "subtractResponseDelay": true
+    },
+    "TriggerSimulator": {
+      "TriggerThreshold": 0.09
     }
   }
 }

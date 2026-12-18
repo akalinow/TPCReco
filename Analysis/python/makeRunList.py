@@ -28,7 +28,8 @@ of the good Physics runs, to HIgS_<campaign>_MC_runs/ (runBatchJobs.py, run_type
   conditions, beamParameters - as for the data
   controller         - settings merged onto the controller template (see MC_DEFAULTS): gamma energy,
                        gas pressure, strip response sigmas, and the measured strip time response
-                       (TPCDigitizerSRC peakingTime, timeTailFraction, timeTailTau) from the "timeResponse"
+                       (TPCDigitizerSRC peakingTime, timeTailFraction, timeTailTau, subtractResponseDelay;
+                       TriggerSimulator TriggerThreshold) from the "timeResponse"
                        block of the data runs of the same working point (setTimeResponse.py); without it
                        the defaults of the template (232 ns, no tail). Machine dependent paths (geometry,
                        strip response files) are set by runBatchJobs.py.
@@ -352,7 +353,8 @@ def toMCDataSet(run, campaign, timeResponse=None):
             "GeantSim": {"gas_mixture": {"co2": pressure/1000.0}},           # [bar]
             "ToyIonizationSimulator": {"Pressure": pressure/1000.0},        # [bar]
             "TPCDigitizerSRC": dict({"sigmaXY": d["sigmaXY"], "sigmaZ": sigmaZ},
-                                    **(timeResponse["TPCDigitizerSRC"] if timeResponse else {}))}},
+                                    **(timeResponse["TPCDigitizerSRC"] if timeResponse else {})),
+            **({"TriggerSimulator": timeResponse["TriggerSimulator"]} if timeResponse and "TriggerSimulator" in timeResponse else {})}},
         **({"timeResponse": {k: timeResponse[k] for k in ("measuredRun", "reference", "date")}} if timeResponse else {}),
     }
 ################################################################

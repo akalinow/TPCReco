@@ -22,7 +22,8 @@ implement `VModule`'s pure virtual methods:
   particles through the detector
 * [ToyIonizationSimulator](ToyIonizationSimulator) - Simple ionization simulator based on `IonRangeCalculator`
 * [TriggerSimulator](TriggerSimulator) - Simulates self-triggering of the TPC by finding `z` position of first energy
-  deposit that reaches the readout plane and shifts the whole event appropriately
+  deposit that reaches the readout plane (or, with `TriggerThreshold`, the threshold crossing of the shaped deposit
+  signal, as the trigger of the data) and shifts the whole event appropriately
 * [TrackTruncator](TrackTruncator) - Truncates `SimTrack`s in a `SimEvent` to active volume of the detector and possibly
   to GET electronics range
 * [Track3DBuilder](Track3DBuilder) - Builds `Track3D` objects from `SimEvent` objects - they are required by the
@@ -560,13 +561,34 @@ Configuration template:
 
 ```json
 {
-  "TriggerArrival": 0.1
+  "TriggerArrival": 0.1,
+  "TriggerThreshold": {},
+  "TriggerShapingRise": {},
+  "TriggerShapingDecay": {},
+  "TriggerJitter": {},
+  "TriggerDebugThresholds": []
 }
 ```
 
 where:
 
 * `"TriggerArrival"` - `double`, fraction of the electronics time range at which the self trigger arrives
+* `"TriggerThreshold"` - `double`, optional (default 0 = off: the trigger time is the arrival of the first energy
+  deposit in the active volume), threshold in MeV of a model of the data trigger (HIgS 2022: last-GEM signal,
+  preamplifier, fast filter amplifier with 100 ns integration / 500 ns differentiation, discriminator; M. Fila, PhD
+  thesis, sec. 2.5): the deposited energy, arriving at the readout plane at t = (z - z_first) / v_drift, is folded with
+  the CR-RC shape exp(-t/`TriggerShapingDecay`) - exp(-t/`TriggerShapingRise`) normalised to a peak of 1 (a point deposit
+  of E MeV gives a peak of E), and the trigger is its first crossing of the threshold. A track whose charge arrives over
+  a long time (steep tracks) triggers later than one whose charge arrives at once (flat tracks), so it appears earlier in
+  the time window, as in the data. Events that never cross the threshold are triggered at the maximum of the shaped
+  signal and counted (printed at the end). Calibration on the HIgS 2022 data (steep minus flat first-arrival Z_DET,
+  WarsawTPC_Claude/code/11_crosstalk.ipynb, 18 Dec 2026): 0.04 / 0.09 / 0.12 MeV at 130 / 190 / 250 mbar (compromise
+  between up-going tracks, which need 0.06 / 0.13 / 0.14 MeV, and down-going ones, 0.02 / 0.06 / 0.10 MeV).
+* `"TriggerShapingRise"`, `"TriggerShapingDecay"` - `double`, optional (100 and 500 ns), integration and differentiation
+  time constants of the trigger shaping
+* `"TriggerJitter"` - `double`, optional (default 0), Gaussian jitter of the trigger time in ns (only with the threshold)
+* `"TriggerDebugThresholds"` - list of `double`, optional: for calibration, prints for every event the direction of the
+  longest track and the crossing times of these thresholds (`TriggerSimulatorDebug` lines)
 
 
 # Example configurations:

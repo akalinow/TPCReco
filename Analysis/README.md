@@ -147,9 +147,11 @@ so hand-made MC data sets can live there too.
 ```
 
 `timeResponse.TPCDigitizerSRC` holds the digitizer settings (`peakingTime` [ns], `timeTailFraction`, `timeTailTau`
-[ns], `subtractResponseDelay`: the MC trigger refers to the signal; see `MonteCarlo/Modules/README.md`), `timeResponse.fit` the measurement. `makeRunList.py --mc` copies
-`timeResponse.TPCDigitizerSRC` of the data runs of the same working point into the `controller` section of the MC
-setups (and the source run into their `timeResponse` section); setups of working points without a measurement keep
+[ns], `subtractResponseDelay`: the MC trigger refers to the signal; see `MonteCarlo/Modules/README.md`), and
+`timeResponse.TriggerSimulator` the threshold of the model of the data trigger (`TriggerThreshold` [MeV], option
+`--triggerThreshold`; 0.04 / 0.09 / 0.12 MeV at 130 / 190 / 250 mbar), `timeResponse.fit` the measurement. `makeRunList.py --mc` copies
+`timeResponse.TPCDigitizerSRC` (and `timeResponse.TriggerSimulator`) of the data runs of the same working point into
+the `controller` section of the MC setups (and the source run into their `timeResponse` section); setups of working points without a measurement keep
 the template values (232 ns, no tail). A `peakingTime` other than 232 ns needs strip response files
 `StripResponseModel_..._P<peakingTime>ns.root` in `stripResponsePath`. Current values (HIgS 2022,
 WarsawTPC_Claude/code/11_crosstalk.ipynb, 17 Dec 2026): 130 mbar / 1764 V 409 ns, 6.5 %, 4.23 µs; 190 mbar / 3332 V
