@@ -617,6 +617,12 @@ where:
 
 # Example configurations:
 
+The module chain of a controller JSON file is run by any application with an MC event source, e.g. `makeMCTrackTree`
+(see [Analysis/README.md](../../Analysis/README.md)): give an application config with `input.fromGenerator = true`, such
+as [config_GUI_MC.json](../../GUI/config/config_GUI_MC.json), the controller file with `--input.controllerConfigPath`
+and the number of events with `--input.readNEvents`. Besides its own output (the MC track tree), the chain writes the
+ROOT file of [EventFileExporter](#eventfileexporter), when that module is in the `ModuleSequence`.
+
 ## Single $\alpha$ 
 [montecarlo_1prong_gun.json](../config/montecarlo_1prong_gun.json) - mono-energetic alpha-particles of 3 MeV are emitted along X_DET axis from a fixed point in the center of TPC's active volume and
 stopped in CO<sub>2</sub> gas kept at 190 mbar pressure.
@@ -624,7 +630,7 @@ The ROOT output file can be analyzed with [DrawBragg_example](../examples/DrawBr
 with dE/dx plots per event (first 10 events in this case) as well as several summary plots from entire sample (10k events in this case):
 ```Shell
 cd resources
-../bin/mcRunController ../config/config_GUI_MC.json --input.controllerConfigPath=../config/montecarlo_1prong_gun.json 
+../bin/makeMCTrackTree ../config/config_GUI_MC.json --input.controllerConfigPath=../config/montecarlo_1prong_gun.json --input.readNEvents=10000
 ../bin/examples/DrawBragg_example SimEvent_Track3D_SingleAlpha_MC.root 10
 ```
 
@@ -641,8 +647,9 @@ with:
 
 ```Shell
 cd resources
-../bin/mcRunController ../config/config_GUI_MC.json --input.controllerConfigPath=../config/montecarlo_2prong_gun.json 
+../bin/makeMCTrackTree ../config/config_GUI_MC.json --input.controllerConfigPath=../config/montecarlo_2prong_gun.json --input.readNEvents=1000
 ```
+This configuration has no `EventFileExporter`: the events are used in memory, and only the MC track tree is written.
 
 ## <sup>16</sup>O photodisintegration reaction
 [montecarlo_O16_E1E2.json](../config/montecarlo_O16_E1E2.json) - the photodisintegration reactions of <sup>16</sup>O are induced by mono-energetic gamma photons of 11 MeV in the LAB reference frame.
@@ -653,7 +660,7 @@ which creates, both, a PDF file and a ROOT C-macro (`"Generated_wirePlotTrack3D.
 The visualisation accounts for apparent track shift along Z_DET coordinate due to simulated self-triggering mode of the DAQ electronics.
 ```Shell
 cd resources
-../bin/mcRunController ../config/config_GUI_MC.json
+../bin/makeMCTrackTree ../config/config_GUI_MC.json --input.readNEvents=1000
 ../bin/examples/PlotEvents_example \
        --geometryFile geometry_ELITPC_190mbar_3332Vdrift_25MHz.dat \
        --dataFile SimEvent_Track3D_TwoProngE1E2_MC.root
@@ -662,7 +669,7 @@ root -l -x Generated_wirePlotTrack3D.C
 
 ## <sup>16</sup>O photodisintegration reaction (transient mode)
 [config_GUI_MC.json](../../GUI/config/config_GUI_MC.json) - example [ConfigManager](../../Utilities/README.md)
-JSON file for `tpcGUI`/`tpcReco` raw data processors that internally refers to [ModuleConfig.json](../config/ModuleConfig.json)
+JSON file for `tpcGUI`/`tpcReco` raw data processors that internally refers to [montecarlo_O16_E1E2.json](../config/montecarlo_O16_E1E2.json)
 from the previous example and allows one to generate random events on-the-fly
 in memory without the need of creating a large ROOT file with `PEventTPC` digitized raw data beforehand.
 ```Shell
