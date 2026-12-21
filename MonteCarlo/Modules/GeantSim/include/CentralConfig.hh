@@ -52,6 +52,13 @@ public:
         return Get<T>(fieldName);
     }
 
+    /// true when the (optional) field is present
+    bool Has(const std::string & fieldName) {
+        if (!initialized)
+            throw std::runtime_error("CentralConfig is not initialized, call SetTopNode() first!");
+        return static_cast<bool>(topNode.get_child_optional(fieldName));
+    }
+
     boost::property_tree::ptree GetNode(const std::string& nodeName){
         return topNode.get_child(nodeName);
     }

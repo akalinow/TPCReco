@@ -22,6 +22,8 @@ class G4eIonisation;
 
 class G4eBremsstrahlung;
 
+class G4ParticleDefinition;
+
 
 class GELIPhysicsList : public G4VUserPhysicsList {
 public:
@@ -45,6 +47,15 @@ private:
     G4double cutForProton;
     bool enableAlphaStraggling{false};
     std::string ionStoppingModel{"default"};
+    // angular scattering of alpha/He3 (and of GenericIon if enableIonMsc):
+    // "Urban" (G4hMultipleScattering default), "WentzelVI" (WentzelVI msc + single Coulomb scattering
+    // above the msc angular limit), "SingleScattering" (single Coulomb scattering only)
+    std::string alphaMscModel{"Urban"};
+    bool enableIonMsc{false};          ///< angular scattering also for GenericIon (12C, 16O, ...)
+    bool enableNuclearStopping{false}; ///< G4NuclearStopping for alpha, He3 and GenericIon
+
+    void ConfigureMscParameters() const;
+    void AddIonScattering(G4ParticleDefinition *particle) const;
 
 protected:
     // these methods Construct particles

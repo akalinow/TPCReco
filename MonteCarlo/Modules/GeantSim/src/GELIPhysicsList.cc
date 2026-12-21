@@ -17,6 +17,14 @@
 #include "G4ionIonisation.hh"
 #include "G4hIonisation.hh"
 #include "G4IonParametrisedLossModel.hh"
+#include "G4WentzelVIModel.hh"
+#include "G4CoulombScattering.hh"
+#include "G4eCoulombScatteringModel.hh"
+#include "G4IonCoulombScatteringModel.hh"
+#include "G4NuclearStopping.hh"
+#include "G4EmParameters.hh"
+#include "G4MscStepLimitType.hh"
+#include <map>
 #include "G4LossTableManager.hh"
 #include "G4UAtomicDeexcitation.hh"
 #include "G4SystemOfUnits.hh"
@@ -40,6 +48,18 @@ GELIPhysicsList::GELIPhysicsList() :
     if(ionStoppingModel!="default" && ionStoppingModel!="ICRU73"){
         throw std::runtime_error("GeantSim: unknown IonStoppingModel "+ionStoppingModel+" (default, ICRU73)");
     }
+    // angular scattering model of alpha/He3 (used when EnableAlphaStraggling is true) and of GenericIon
+    // (when EnableIonMsc is true); the default reproduces the previous physics list
+    alphaMscModel = cc->GetOr<std::string>("AlphaMscModel", "Urban");
+    if(alphaMscModel!="Urban" && alphaMscModel!="WentzelVI" && alphaMscModel!="SingleScattering"){
+        throw std::runtime_error("GeantSim: unknown AlphaMscModel "+alphaMscModel+" (Urban, WentzelVI, SingleScattering)");
+    }
+    enableIonMsc = cc->GetOr<bool>("EnableIonMsc", false);
+    enableNuclearStopping = cc->GetOr<bool>("NuclearStopping", false);
+    G4cout << "GELIPhysicsList: EnableAlphaStraggling=" << enableAlphaStraggling
+           << " AlphaMscModel=" << alphaMscModel << " EnableIonMsc=" << enableIonMsc
+           << " NuclearStopping=" << enableNuclearStopping
+           << " IonStoppingModel=" << ionStoppingModel << G4endl;
     defaultCutValue = 0* millimeter;
     cutForGamma = defaultCutValue;
     cutForElectron = defaultCutValue;
@@ -104,7 +124,75 @@ void GELIPhysicsList::ConstructProcess() {
 }
 
 
+// Optional multiple-scattering parameters; a parameter absent from the config keeps the Geant4 default.
+// The MuHad parameters apply to all non-e+- particles with msc (alpha, He3, protons, GenericIon).
+void GELIPhysicsList::ConfigureMscParameters() const {
+    auto cc = CentralConfig::GetInstance();
+    G4EmParameters* param = G4EmParameters::Instance();
+
+    if(cc->Has("MscMuHadLateralDisplacement")) {
+        param->SetMuHadLateralDisplacement(cc->Get<bool>("MscMuHadLateralDisplacement"));
+    }
+    if(cc->Has("MscMuHadStepLimitType")) {
+        static const std::map<std::string, G4MscStepLimitType> types = {
+            {"Minimal", fMinimal}, {"UseSafety", fUseSafety},
+            {"UseSafetyPlus", fUseSafetyPlus}, {"UseDistanceToBoundary", fUseDistanceToBoundary}};
+        auto name = cc->Get<std::string>("MscMuHadStepLimitType");
+        auto it = types.find(name);
+        if(it==types.end()) {
+            throw std::runtime_error("GeantSim: unknown MscMuHadStepLimitType "+name+
+                                     " (Minimal, UseSafety, UseSafetyPlus, UseDistanceToBoundary)");
+        }
+        param->SetMscMuHadStepLimitType(it->second);
+    }
+    if(cc->Has("MscMuHadRangeFactor")) {
+        param->SetMscMuHadRangeFactor(cc->Get<double>("MscMuHadRangeFactor"));
+    }
+    // msc/single scattering boundary (WentzelVI and Coulomb scattering only), in rad
+    if(cc->Has("MscThetaLimit")) {
+        param->SetMscThetaLimit(cc->Get<double>("MscThetaLimit"));
+    } else if(alphaMscModel=="SingleScattering") {
+        param->SetMscThetaLimit(0.0); // single scattering at all angles
+    }
+    if(cc->Has("FactorForAngleLimit")) {
+        param->SetFactorForAngleLimit(cc->Get<double>("FactorForAngleLimit"));
+    }
+
+    G4cout << "GELIPhysicsList: MuHadLateralDisplacement=" << param->MuHadLateralDisplacement()
+           << " MscMuHadStepLimitType=" << param->MscMuHadStepLimitType()
+           << " MscMuHadRangeFactor=" << param->MscMuHadRangeFactor()
+           << " MscThetaLimit=" << param->MscThetaLimit()
+           << " FactorForAngleLimit=" << param->FactorForAngleLimit() << G4endl;
+}
+
+
+// angular scattering of alpha, He3 and GenericIon according to AlphaMscModel
+void GELIPhysicsList::AddIonScattering(G4ParticleDefinition *particle) const {
+    G4PhysicsListHelper *ph = G4PhysicsListHelper::GetPhysicsListHelper();
+    const bool isGenericIon = particle->GetParticleName()=="GenericIon";
+
+    if(alphaMscModel=="Urban") {
+        // G4hMultipleScattering uses G4UrbanMscModel when no model is set
+        auto msc = isGenericIon ? new G4hMultipleScattering("ionmsc") : new G4hMultipleScattering();
+        particle->GetProcessManager()->AddProcess(msc, -1, 1, 1);
+    } else if(alphaMscModel=="WentzelVI") {
+        auto msc = new G4hMultipleScattering(isGenericIon ? "ionmsc" : "msc");
+        msc->SetEmModel(new G4WentzelVIModel());
+        ph->RegisterProcess(msc, particle);
+        auto ss = new G4CoulombScattering();
+        if(isGenericIon) ss->SetEmModel(new G4IonCoulombScatteringModel());
+        ph->RegisterProcess(ss, particle);
+    } else { // SingleScattering
+        auto ss = new G4CoulombScattering();
+        if(isGenericIon) ss->SetEmModel(new G4IonCoulombScatteringModel());
+        else ss->SetEmModel(new G4eCoulombScatteringModel());
+        ph->RegisterProcess(ss, particle);
+    }
+}
+
+
 void GELIPhysicsList::ConstructEM() {
+    ConfigureMscParameters();
     G4PhysicsListHelper *ph = G4PhysicsListHelper::GetPhysicsListHelper();
     auto particleIterator = GetParticleIterator();
     particleIterator->reset();
@@ -155,10 +243,13 @@ void GELIPhysicsList::ConstructEM() {
 
             auto ionIoni = new G4ionIonisation();
             ionIoni->SetStepFunction(0.000001, 50 * um);
-	    if(enableAlphaStraggling) {
-	      pmanager->AddProcess(new G4hMultipleScattering,-1, 1,1);
-	    }
+            if(enableAlphaStraggling) AddIonScattering(particle);
             ph->RegisterProcess(ionIoni, particle);
+            if(enableNuclearStopping) {
+                auto nucStop = new G4NuclearStopping();
+                nucStop->SetMaxKinEnergy(1*MeV);
+                ph->RegisterProcess(nucStop, particle);
+            }
 
         } else if (particleName == "GenericIon") {
 
@@ -167,6 +258,12 @@ void GELIPhysicsList::ConstructEM() {
             if(ionStoppingModel=="ICRU73") ionIoni->SetEmModel(new G4IonParametrisedLossModel());
             pmanager->AddProcess(ionIoni,     -1, 2,2);
             ph->RegisterProcess(ionIoni, particle);
+            if(enableIonMsc) AddIonScattering(particle);
+            if(enableNuclearStopping) {
+                auto nucStop = new G4NuclearStopping();
+                nucStop->SetMaxKinEnergy(1*MeV);
+                ph->RegisterProcess(nucStop, particle);
+            }
 
         } else if (particleName == "anti_proton") {
             //antiproton

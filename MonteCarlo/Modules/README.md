@@ -288,6 +288,23 @@ Configuration template:
 where:
 
 * `"EnableAlphaStraggling"` - `bool`, switch to enable multiple scattering for <sup>4</sup>He/<sup>3</sup>He particles
+* optional EM physics switches (absent = previous behaviour / Geant4 defaults):
+  * `"IonStoppingModel"` - `"default"` (G4ionIonisation default models) or `"ICRU73"` (ICRU73 stopping powers for ions heavier than He)
+  * `"AlphaMscModel"` - angular scattering model for <sup>4</sup>He/<sup>3</sup>He (and GenericIon, see below):
+    `"Urban"` (default, G4hMultipleScattering with G4UrbanMscModel), `"WentzelVI"` (WentzelVI msc + single Coulomb
+    scattering above the msc angular limit) or `"SingleScattering"` (single Coulomb scattering only, at all angles unless
+    `"MscThetaLimit"` is given)
+  * `"EnableIonMsc"` - `bool` (default `false`), apply the `"AlphaMscModel"` scattering also to GenericIon (<sup>12</sup>C, <sup>16</sup>O, ...)
+  * `"NuclearStopping"` - `bool` (default `false`), add G4NuclearStopping (below 1 MeV) for <sup>4</sup>He/<sup>3</sup>He and GenericIon;
+    energy loss only, no angular deflection
+  * `"MscMuHadLateralDisplacement"` - `bool` (Geant4 default `false`), lateral displacement within a msc step
+  * `"MscMuHadStepLimitType"` - `"Minimal"` (Geant4 default), `"UseSafety"`, `"UseSafetyPlus"` or `"UseDistanceToBoundary"`
+  * `"MscMuHadRangeFactor"` - `float` (Geant4 default 0.2), msc step limit as a fraction of the range
+  * `"MscThetaLimit"` - `float`, rad, msc/single-scattering boundary angle (WentzelVI and Coulomb scattering only)
+  * `"FactorForAngleLimit"` - `float` (Geant4 default 1), scales the WentzelVI angular limit
+
+  The `MscMuHad*` parameters are global: they act on all particles other than e<sup>+</sup>/e<sup>-</sup> with msc
+  (alpha, He3, protons, GenericIon).
 * `"Temperature"` - `float`, gas temperature in K
 * `"gas_mixture"` - describes partial pressures of mixture components:
   * `"p_co2"` - `float`, CO<sub>2</sub> pressure in bar
