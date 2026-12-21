@@ -1,6 +1,7 @@
 #include "TPCDigitizerSRC.h"
 #include "boost/core/null_deleter.hpp"
 #include "TPCReco/ConfigManager.h"
+#include "TPCReco/ResourcePath.h"
 #include "TRandom.h"
 #include "TH1D.h"
 #include <iostream>
@@ -87,6 +88,13 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Init(boost::property_tree::ptree conf
         }
         for(auto &v : tailKernel) v /= sum;
     }
+    gainMap.reset();
+    const std::string gainMapFile = config.get<std::string>("gainMapFile", "");
+    if(!gainMapFile.empty()){
+        gainMap = std::make_unique<GainMap>(ResourcePath::resolve(gainMapFile));
+        std::cout << "TPCDigitizerSRC: gain map " << gainMap->getFileName() << ", g(-150) = " << gainMap->getGain(-150)
+                  << ", g(0) = " << gainMap->getGain(0) << ", g(150) = " << gainMap->getGain(150) << std::endl;
+    }
     subtractResponseDelay = config.get_optional<bool>("subtractResponseDelay").value_or(false);
     responseDelayMM = 0;
     if(subtractResponseDelay){
@@ -141,7 +149,8 @@ fwk::VModule::EResultFlag TPCDigitizerSRC::Process(ModuleExchangeSpace &event) {
 	      const double drift = std::max(0.0, pos.Z() - triggerShiftZ - driftGEMZ) / 10.0; // [cm] physical drift distance
 	      const double sT = driftDiffusionT * std::sqrt(drift), sL = driftDiffusionL * std::sqrt(drift);
 	      const bool haloT = haloFractionT > 0 && haloSigmaT > 0, haloL = haloFractionL > 0 && haloSigmaL > 0;
-	      const double survive = std::exp(-driftAttachment * drift); // electron attachment, 1 when off
+	      // electron attachment (1 when off) and the relative gain at X_DET (1 without a gain map)
+	      const double survive = std::exp(-driftAttachment * drift) * (gainMap ? gainMap->getGain(pos.X()) : 1.0);
 	      if (sT > 0 || sL > 0 || haloT || haloL) {
 		const double q = survive * edep * MeVToChargeScale / driftSubCharges;
 		const double hT = std::sqrt(sT * sT + haloSigmaT * haloSigmaT), hL = std::sqrt(sL * sL + haloSigmaL * haloSigmaL);

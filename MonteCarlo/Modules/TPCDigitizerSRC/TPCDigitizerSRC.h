@@ -5,6 +5,7 @@
 #include "TPCReco/GeometryTPC.h"
 #include "TPCReco/EventInfo.h"
 #include "TPCReco/StripResponseCalculator.h"
+#include "TPCReco/GainMap.h"
 #include "boost/filesystem.hpp"
 
 
@@ -67,6 +68,12 @@ private:
     // signal is at TriggerArrival, as in the data (HIgS 2022 flat tracks: first-arrival z of the MC 1.4-3.4 mm late
     // without it, 18 Dec 2026). The tail (timeTailFraction) is not included in the delay.
     bool subtractResponseDelay{false};
+    // optional relative gain map of the readout plane vs X_DET (default off; file format of GainMap.h, e.g.
+    // gainMap_HIgS2022_xDET.dat): the charge of every deposit is multiplied by g(X_DET) at the deposit position, the
+    // inverse of the correction applied in the data reconstruction (input.gainMapFile). The map has <g> = 1 weighted
+    // by the deposited energy, so MeVToChargeScale keeps its meaning. HIgS 2022: 0.945 at X_DET = -150 mm, 1.00-1.03
+    // in the middle (21 Dec 2026).
+    std::unique_ptr<GainMap> gainMap;
     double responseDelayMM{0}; // [mm] mean delay of the time kernel
 
     REGISTER_MODULE(TPCDigitizerSRC)

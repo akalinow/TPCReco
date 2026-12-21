@@ -433,7 +433,8 @@ Configuration template:
   "driftAttachment": {},
   "timeTailFraction": {},
   "timeTailTau": {},
-  "subtractResponseDelay": {}
+  "subtractResponseDelay": {},
+  "gainMapFile": {}
 }
 ```
 
@@ -496,6 +497,12 @@ are drawn (same events as before for a given seed).
   delay; in the data the trigger fires on the signal. With this option the first signal is at `TriggerArrival`, as in
   the data (HIgS 2022 nearly horizontal tracks: first-arrival Z_DET of the MC 1.4-3.4 mm late without it). The slow
   tail is not part of the delay. Set by `makeRunList.py --mc` together with the measured time response.
+* `"gainMapFile"` - `string`, optional (default empty = uniform gain): relative gain map of the readout plane against
+  X_DET, file format of `DataFormats/include/TPCReco/GainMap.h` (e.g. `gainMap_HIgS2022_xDET.dat`; resolved like other
+  resource paths). The charge of every deposit is multiplied by g(X_DET) at the deposit position, i.e. the inverse of
+  the correction of the data reconstruction (`input.gainMapFile`, which is ignored for MC input). The map is normalised
+  to <g> = 1 weighted by the deposited energy, so `MeVToChargeScale` keeps its meaning. HIgS 2022: g = 0.945 at
+  X_DET = -150 mm, 1.00-1.03 in the middle.
 
 ## TPCNoiseGenerator
 
