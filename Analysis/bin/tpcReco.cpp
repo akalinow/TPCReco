@@ -49,6 +49,11 @@ int main(int argc, char **argv){
 
   ConfigManager cm;
   boost::property_tree::ptree myConfig = cm.getConfig(argc, argv);
+  if(!myConfig.get<bool>("reconstruction.enabled", true)){
+    std::cerr<<KRED<<"tpcReco: "<<RST<<"reconstruction.enabled=false: nothing to do"
+             <<" (to read the events without reconstruction use tpcGRAW2ROOT)"<<std::endl;
+    return 1;
+  }
  
   int nEntriesProcessed = tpcReco(myConfig);
 

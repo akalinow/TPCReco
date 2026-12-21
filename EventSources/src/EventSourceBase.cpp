@@ -149,7 +149,8 @@ void EventSourceBase::fillEventTPC(){
 /////////////////////////////////////////////////////////
 void EventSourceBase::reconstructIfNeeded() const {
 
-  // event sources made without the EventSourceFactory (raw-data analysis programs) have no track builder
+  // no track builder: event sources made without the EventSourceFactory, reconstruction.enabled=false,
+  // tracks read from a file (tpcGRAW2ROOT --input.recoEventFile)
   if(!myTkBuilderPtr || recoEventUpdated) return;
   myTkBuilderPtr->reconstruct();
   recoEventUpdated = true;

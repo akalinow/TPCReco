@@ -603,6 +603,10 @@ void MainFrame::Update() {
 	if (!myEventSource || !myEventSource->numberOfEvents() || !fFileInfoFrame) {
 		return;
 	}
+	// events rejected by the event filter are not reconstructed when loaded (EventSourceBase::fillEventTPC):
+	// reconstruct the shown event here, otherwise the TrackBuilder still holds the previous event's track
+	// (done once per event, a manually fitted track is not replaced)
+	myEventSource->getRecoEvent();
 	fFileInfoFrame->updateFileName(myEventSource->getCurrentPath());
 	fFileInfoFrame->updateEventNumbers(myEventSource->numberOfEvents(),
 									   myEventSource->currentEventId(),

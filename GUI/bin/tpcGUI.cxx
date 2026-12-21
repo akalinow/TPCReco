@@ -21,6 +21,11 @@ int main(int argc, char** argv) {
 	ConfigManager cm;
 	boost::property_tree::ptree tree = cm.getConfig(argc,argv);
 	if(cm.isHelpMode()) return 0; // nothing more to do, exit
+	// the GUI shows the reconstruction: it needs a TrackBuilder
+	if(!tree.get<bool>("reconstruction.enabled", true)){
+		std::cout<<"tpcGUI: reconstruction.enabled=false ignored"<<std::endl;
+		tree.put("reconstruction.enabled", true);
+	}
 
 	ROOT::EnableThreadSafety();
 	TApplication theApp("App", &argc, argv);

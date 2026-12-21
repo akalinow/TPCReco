@@ -259,7 +259,8 @@ int analyzeRawEvents(boost::property_tree::ptree & aConfig){
   }
 #endif
   */
-  // initialize EventSource
+  // initialize EventSource; raw-data analysis: the reconstructed tracks are not used
+  aConfig.put("reconstruction.enabled", false);
   std::shared_ptr<EventSourceBase> myEventSource = EventSourceFactory::makeEventSourceObject(aConfig);
 
   // initialize RawSignalAnalysis

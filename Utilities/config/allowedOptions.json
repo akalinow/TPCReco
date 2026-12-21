@@ -502,6 +502,12 @@
 	},
         "description" : "NOT IMPLEMENTED YET! Ptree to enable special plots, Track3D dumping for events passing 2-prong Oxygen-16 elliptic cut in Ekin_CMS(Alpha) x Ekin_CMS(Carbon) phase space.\nType: ptree"
     },
+    "enabled":{
+        "group":"reconstruction",
+        "type" : "bool",
+        "defaultValue" : true,
+        "description" : "Reconstruct the events (TrackBuilder). false: no TrackBuilder is made (no TensorFlow model is loaded) and no event is reconstructed, e.g. to loop over the events and dump the charge maps (tpcGRAW2ROOT, raw-data analyses); the tracks are empty and eventFilter.recoProngs is switched off. Ignored by tpcGUI and tpcWebGUI (always on) and by rawSignalAnalysis and tpcNoiseEstimator (always off); tpcReco and makeMCTrackTree stop with an error.\nType: bool"
+    },
     "tfModelPath":{
         "group":"reconstruction",
         "type" : "string",

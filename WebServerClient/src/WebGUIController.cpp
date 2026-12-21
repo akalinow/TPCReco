@@ -137,7 +137,12 @@ const std::vector<std::string> WebGUIController::eventTypeNames = {
 WebGUIController::WebGUIController(const boost::property_tree::ptree & aConfig){
 
   myConfig = aConfig;
-  myStartConfig = aConfig;
+  // the GUI shows the reconstruction: it needs a TrackBuilder
+  if(!myConfig.get<bool>("reconstruction.enabled", true)){
+    std::cout<<"tpcWebGUI: reconstruction.enabled=false ignored"<<std::endl;
+    myConfig.put("reconstruction.enabled", true);
+  }
+  myStartConfig = myConfig;
   myFileOutput = std::make_shared<FileOutput>(myConfig);
   myEventSource = EventSourceFactory::makeEventSourceObject(myConfig);
   setWorkMode();
@@ -525,6 +530,10 @@ void WebGUIController::refresh(){
   isManualTrackShown = false;
   isTrackLineOutdated = false;
   if(!myEventSource || !myEventSource->numberOfEvents()) return;
+  // events rejected by the event filter are not reconstructed when loaded (EventSourceBase::fillEventTPC):
+  // reconstruct the shown event here, otherwise the TrackBuilder still holds the previous event's track.
+  // Done once per event (cached), before readSavedRecoEvent() may put a saved track in the TrackBuilder.
+  myEventSource->getRecoEvent();
   if(isNewEvent){
     myClickedTrack.reset();
     if(isOnline()) updateEventRate();
@@ -767,6 +776,7 @@ std::string WebGUIController::checkGrawFileCount(const std::string & files) cons
 std::string WebGUIController::replaceEventSource(boost::property_tree::ptree & aConfig){
 
   std::shared_ptr<EventSourceBase> aEventSource;
+  aConfig.put("reconstruction.enabled", true); // e.g. from a data set: the GUI needs the TrackBuilder
   try { aEventSource = EventSourceFactory::makeEventSourceObject(aConfig); }
   catch(const std::exception & e){ return std::string("Cannot open the input: ")+e.what(); }
   if(!aEventSource) return "Cannot open the input.";

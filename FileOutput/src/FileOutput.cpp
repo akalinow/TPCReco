@@ -140,9 +140,11 @@ void FileOutput::update(std::shared_ptr<EventSourceBase> aEventSource, const Tra
 
   // MC: two prong (e.g. alpha + carbon) or three prong (e.g. three alpha) events;
   // data: all reconstructed tracks (one segment: e.g. alpha only, short tracks, dots)
+  // without reconstruction (reconstruction.enabled=false) all data events are written, with an empty track
+  const bool isRecoOff = !aRecoEvent && !aEventSource->getTrackBuilder();
   const auto nSegments = mySimEventPtr->getSegments().size();
   if(mcEventSource && nSegments!=2 && nSegments!=3) return;
-  if(!mcEventSource && nSegments<1) return;
+  if(!mcEventSource && nSegments<1 && !isRecoOff) return;
   //Fiducial volume cut: ends of all segments inside the fiducial volume
   if(mcEventSource){
       for(const auto &aSegment: mySimEventPtr->getSegments()){

@@ -166,8 +166,23 @@ namespace EventSourceFactory {
 		}
 
 		myEventSource->setNEventsToRead(nEvents);
-		myEventSource->getEventFilter().setConditions(myConfig);
-		myEventSource->setTrackBuilder(std::make_shared<TrackBuilder>(myConfig));
+		// reconstruction.enabled=false: no TrackBuilder, the events are only read (e.g. to dump them)
+		if (myConfig.get<bool>("reconstruction.enabled", true)) {
+			myEventSource->getEventFilter().setConditions(myConfig);
+			myEventSource->setTrackBuilder(std::make_shared<TrackBuilder>(myConfig));
+		}
+		else {
+			std::cout << KBLU << "Reconstruction switched off " << RST << "(reconstruction.enabled=false)" << std::endl;
+			// a condition on the reconstructed prongs would reject every event
+			boost::property_tree::ptree aFilterConfig = myConfig;
+			auto aProngs = aFilterConfig.get_child_optional("eventFilter.recoProngs");
+			if (aProngs && !aProngs->empty()) {
+				std::cout << KBLU << "eventFilter.recoProngs ignored: " << RST << "no reconstruction" << std::endl;
+				aProngs->clear();
+			}
+			myEventSource->getEventFilter().setConditions(aFilterConfig);
+			myEventSource->setTrackBuilder(nullptr);
+		}
 		
 		if (!myConfig.get<bool>("transient.onlineFlag")) {
 			myEventSource->loadDataFile(dataFileName);
