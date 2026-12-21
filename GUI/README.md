@@ -22,6 +22,17 @@ argument can be:
    --input.dataFile <comma separated GRAW files of a run chunk, or a ROOT file>
 ```
 
+* an event list (`--input.eventList`, lines "runId , entry , eventId", as for tpcReco and tpcWebGUI):
+  the GRAW chunk of each listed event is searched in `--input.eventListDataPath` (and its subdirectories;
+  default: the directory above the run directory of `--input.dataFile`). `--input.dataFile` may be left
+  empty: the files of the first listed event are opened. "Next" / "Previous" step through the listed
+  events (the position is printed in the terminal); File→Open leaves the list.
+
+```Shell
+<build>/bin/tpcGUI <build>/config/config_GUI__OFFLINE_250mbar_2744Vdrift_12.5MHz_NGRAW.json \
+   --input.dataFile "" --input.eventList events.txt --input.eventListDataPath /data/HIgS_2022
+```
+
 ## Examples
 
 * test data (included in the TPCReco repository and installed with it):

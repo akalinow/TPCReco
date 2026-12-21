@@ -40,6 +40,13 @@ MainFrame::MainFrame(const TGWindow* p, UInt_t w, UInt_t h, const boost::propert
 	: TGMainFrame(p, w, h) {
 
 	myConfig = aConfig;
+	// event list: read before the event source is made, as without input.dataFile the GRAW files of the
+	// first listed event found in input.eventListDataPath are the input (as in tpcReco and tpcWebGUI)
+	try { myEventLoop.init(myConfig, EventLoop::order_type::listed); }
+	catch (const std::exception& e) {
+		std::cerr << KRED << "tpcGUI: " << RST << e.what() << std::endl;
+		exit(1);
+	}
 	myFileOutput = std::make_shared<FileOutput>(myConfig);
 
 	fSelectionBox = 0;
@@ -183,6 +190,13 @@ void MainFrame::InitializeEventSource() {
 	}
 	
 	myEventSource->loadFileEntry(0);
+	if (myEventLoop.isList()) {
+		if (myWorkMode != M_OFFLINE_GRAW_MODE && myWorkMode != M_OFFLINE_NGRAW_MODE) {
+			std::cerr << KRED << "tpcGUI: " << RST << "input.eventList: only for GRAW input (OFFLINE)" << std::endl;
+			exit(1);
+		}
+		LoadListedEvent(0);
+	}
 	myHistoManager.setConfig(myConfig);
 	myHistoManager.setGeometry(myEventSource->getGeometry());
 	myHistoManager.setTkBuilder(myEventSource->getTrackBuilder());
@@ -596,6 +610,20 @@ void MainFrame::ClearCanvases() {
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
+void MainFrame::LoadListedEvent(long position) {
+
+	if (position < 0 || position >= (long)myEventLoop.size()) {
+		std::cout << KBLU << "tpcGUI: " << RST << (position < 0 ? "first" : "last") << " event of the event list" << std::endl;
+		return;
+	}
+	const std::string error = myEventLoop.load(*myEventSource, position);
+	if (error.size()) std::cerr << KRED << "tpcGUI: " << RST << error << std::endl;
+	const ListedEvent& aEvent = myEventLoop.event(position);
+	std::cout << KBLU << "tpcGUI: event list " << RST << position + 1 << KBLU << " / " << RST << myEventLoop.size()
+		<< KBLU << ": run " << RST << aEvent.runId << KBLU << " event " << RST << aEvent.eventId << std::endl;
+}
+/////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////
 void MainFrame::Update() {
 
 	if (isNewEvent) isManualTrackUnsaved = false;
@@ -843,6 +871,8 @@ void MainFrame::HandleMenu(Int_t id) {
 		else return;
 		myEventSource->loadDataFile(fileName);
 		myEventSource->loadFileEntry(0);
+		if (myEventLoop.isList()) std::cout << KBLU << "tpcGUI: " << RST << "event list left, the arrows step through the file" << std::endl;
+		myEventLoop.clear(); // the arrows step through the opened file
 		isNewEvent = true;
 		Update();
 	}
@@ -869,7 +899,8 @@ void MainFrame::HandleMenu(Int_t id) {
 			aEventInfo.SetEventType(eventType);
 			myFileOutput->update(myEventSource, aEventInfo, myHistoManager.getTrack3D());
 		}
-		myEventSource->getNextEventLoop();
+		if (myEventLoop.isList()) LoadListedEvent(myEventLoop.position() + 1);
+		else myEventSource->getNextEventLoop();
 		isNewEvent = true;
 		Update();
 	}
@@ -878,7 +909,8 @@ void MainFrame::HandleMenu(Int_t id) {
 	{
 		if (!ConfirmClickedTrack(ClickedTrackAction::leave)) return;
 		UpdateEventLog();
-		myEventSource->getPreviousEventLoop();
+		if (myEventLoop.isList()) LoadListedEvent(myEventLoop.position() - 1);
+		else myEventSource->getPreviousEventLoop();
 		isNewEvent = true;
 		Update();
 	}

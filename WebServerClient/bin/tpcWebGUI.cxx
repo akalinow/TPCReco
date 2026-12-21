@@ -1,6 +1,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
+#include <memory>
 #include <random>
 #include <sstream>
 #include <thread>
@@ -51,7 +52,13 @@ int main(int argc, char** argv) {
   bool isLocalOnly = bindAddress=="127.0.0.1" || bindAddress=="localhost" || bindAddress=="::1";
   if(accessToken.empty() && !isLocalOnly) accessToken = makeAccessToken();
 
-  WebGUIController controller(config);
+  std::unique_ptr<WebGUIController> controllerPtr;
+  try { controllerPtr = std::make_unique<WebGUIController>(config); }
+  catch(const std::exception & e){
+    std::cerr << "tpcWebGUI: " << e.what() << std::endl;
+    return 1;
+  }
+  WebGUIController & controller = *controllerPtr;
   WebGUIServer server(controller, documentRoot, config.get<std::string>("input.resourcesPath", ""),
                       accessToken, config.get<std::string>("web.urlPrefix", ""));
   if(accessToken.size()) server.setAccessTokenExpiry(config.get<std::string>("web.accessTokenValidUntil", ""));

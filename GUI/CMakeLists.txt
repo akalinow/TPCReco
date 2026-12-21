@@ -10,6 +10,7 @@ include_directories(${TF_INCLUDE_DIR})
 include_directories(${PROJECT_SOURCE_DIR}/Analysis/include)
 include_directories(${PROJECT_SOURCE_DIR}/Utilities/include)
 include_directories(${PROJECT_SOURCE_DIR}/FileOutput/include)
+include_directories(${PROJECT_SOURCE_DIR}/EventSources/include)
 include_directories(${PROJECT_SOURCE_DIR}/GUI/include)
 root_generate_dictionary(
   G__${TPCRECO_PREFIX}${MODULE_NAME}

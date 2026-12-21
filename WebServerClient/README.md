@@ -99,7 +99,8 @@ ManualRecoTool    state machine of the clicked track reconstruction (port of Mar
   read (the reader is switched when needed).
 * Event list (`input.eventList`, lines "runId , entry , eventId" as for tpcReco; GRAW files
   of each run are searched in `input.eventListDataPath`, default: the parent directory of the
-  `input.dataFile` directory): ▶ / ◀ step through the listed events, and the List box in the top
+  `input.dataFile` directory; `input.dataFile` may be empty, then the files of the first listed event
+  are opened, and `input.eventListDataPath` is required): ▶ / ◀ step through the listed events, and the List box in the top
   bar shows the position; type a number there and press Enter to go to that listed event.
 * Z log scale, auto zoom, manual reconstruction mode, event rate display (ONLINE).
 * Deconvolution check box: disabled (shows the state only); the deconvolution is switched at

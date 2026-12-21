@@ -27,6 +27,7 @@
 #include <TLine.h>
 #include <TArrow.h>
 
+#include "TPCReco/EventLoop.h"
 #include "TPCReco/GUI_commons.h"
 #include "TPCReco/FileInfoFrame.h"
 #include "TPCReco/SelectionBox.h"
@@ -95,6 +96,8 @@ private:
 	void Update3DView(bool drawTrack);
 	void Update();
 	unsigned long UpdateEventLog();
+	/// loads event myEventList[position] (input.eventList), opening the GRAW chunk of its run when needed
+	void LoadListedEvent(long position);
 
 	boost::property_tree::ptree myConfig;
 	int myWorkMode{ 0 };
@@ -108,6 +111,7 @@ private:
 	DirectoryWatch myDirWatch; //dunno if it's supposed to be here
 
 	std::shared_ptr<EventSourceBase> myEventSource;
+	EventLoop myEventLoop; // input.eventList: "Next"/"Previous" step through the listed events
 	HistoManager myHistoManager;
 	std::shared_ptr<FileOutput> myFileOutput;
 

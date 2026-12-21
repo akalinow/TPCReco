@@ -11,6 +11,7 @@
 #include <boost/property_tree/ptree.hpp>
 #include <crow/json.h>
 
+#include "TPCReco/EventLoop.h"
 #include "TPCReco/IonRangeCalculator.h"
 #include "TPCReco/ManualRecoTool.h"
 #include "TPCReco/TrackBuilder.h"
@@ -89,9 +90,6 @@ private:
   /// empty when not reading GRAW files or the chunk does not exist for every stream
   std::string neighbourChunkFiles(int chunkOffset) const;
 
-  /// event list (input.eventList): one event per line "runId , entry , eventId"
-  struct ListedEvent { long runId; unsigned long entry; unsigned long eventId; };
-  static std::vector<ListedEvent> readEventList(const std::string & fileName);
   /// opens the files of a run (comma separated) and leaves the event list
   std::string openRun(const std::string & files);
   /// loads a data-set JSON: an event list (input.eventList, input.eventListDataPath) or a run
@@ -109,10 +107,6 @@ private:
   /// loads event myEventList[position], opening the GRAW chunk of its run when needed;
   /// returns an error message (empty on success)
   std::string loadListedEvent(long position);
-  /// number of frames of the chunks of a run (from its first chunk, cached)
-  std::size_t framesPerChunk(long runId);
-  /// chunk number of the files read now (-1 if unknown)
-  int currentChunk() const;
 
   // panels
   std::vector<crow::json::wvalue> makeRawPanels() const;
@@ -191,10 +185,7 @@ private:
   /// the track is the automatic reconstruction of the current event with three alphas (threeProngFit)
   bool isAutomaticThreeProng(const Track3D & aTrack) const;
 
-  std::vector<ListedEvent> myEventList;
-  long myListPosition{-1};          // index in myEventList of the event shown, -1: none
-  std::string myEventListDataDir;   // directory with the run directories (GRAW files)
-  std::map<long, std::size_t> myFramesPerChunk;
+  EventLoop myEventLoop;            // event list (input.eventList, data sets): the arrows follow the list
   std::string myDataSetName;        // name of the data set opened from the "Open" dialog
   boost::property_tree::ptree myStartConfig; // configuration at start-up: data sets are applied on it
   unsigned long mySavedEventType{0};

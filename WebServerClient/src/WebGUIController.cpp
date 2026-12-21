@@ -143,6 +143,9 @@ WebGUIController::WebGUIController(const boost::property_tree::ptree & aConfig){
     myConfig.put("reconstruction.enabled", true);
   }
   myStartConfig = myConfig;
+  // event list: read before the event source is made, as without input.dataFile the GRAW files of the
+  // first listed event found in input.eventListDataPath are the input (EventLoop, as in tpcReco)
+  myEventLoop.init(myConfig, EventLoop::order_type::listed);
   myFileOutput = std::make_shared<FileOutput>(myConfig);
   myEventSource = EventSourceFactory::makeEventSourceObject(myConfig);
   setWorkMode();
@@ -163,20 +166,11 @@ WebGUIController::WebGUIController(const boost::property_tree::ptree & aConfig){
   isRecoModeOn = myConfig.get<bool>("display.recoMode", false) && canRecoMode();
   isRateDisplayOn = myConfig.get<bool>("display.rate", false) && canRate();
 
-  const std::string eventListFile = myConfig.get<std::string>("input.eventList", "");
-  if(eventListFile.size()){
+  if(myEventLoop.isList()){
     if(myWorkMode!=M_OFFLINE_GRAW_MODE && myWorkMode!=M_OFFLINE_NGRAW_MODE){
       throw std::runtime_error("input.eventList: only for GRAW input (OFFLINE)");
     }
-    myEventList = readEventList(eventListFile);
-    // default data directory: the one above the run directory of the input files
-    myEventListDataDir = myConfig.get<std::string>("input.eventListDataPath", "");
-    if(myEventListDataDir.empty()){
-      std::string firstFile = myConfig.get<std::string>("input.dataFile");
-      firstFile = firstFile.substr(0, firstFile.find(','));
-      myEventListDataDir = fs::path(firstFile).parent_path().parent_path().string();
-    }
-    if(myEventList.size()){
+    if(myEventLoop.size()){
       std::string error = loadListedEvent(0);
       if(error.size()) std::cerr<<KRED<<"WebGUIController: "<<RST<<error<<std::endl;
     }
@@ -202,24 +196,6 @@ void WebGUIController::setWorkMode(){
   else throw std::runtime_error("Unknown event source type");
 }
 /////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////
-std::vector<WebGUIController::ListedEvent> WebGUIController::readEventList(const std::string & fileName){
-
-  std::vector<ListedEvent> events;
-
-  // the parser of tpcReco --input.eventList (EventList.h); the GUI steps through the runs and chunks
-  // of the listed events, so every line needs "runId , entry , eventId"; the order of the file is kept
-  for(const auto & aEvent: ::readEventList(fileName)){
-    if(!aEvent.hasRun() || !aEvent.hasEntry()){
-      throw std::runtime_error("input.eventList: expected 'runId , entry , eventId' lines in "+fileName
-                               +" (event "+std::to_string(aEvent.eventId)+")");
-    }
-    events.push_back({aEvent.runId, static_cast<unsigned long>(aEvent.entry), aEvent.eventId});
-  }
-  std::cout<<KBLU<<"WebGUIController: event list "<<RST<<fileName<<KBLU<<": "<<RST
-           <<events.size()<<KBLU<<" events"<<RST<<std::endl;
-  return events;
-}
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
 std::string WebGUIController::openRun(const std::string & files){
@@ -248,8 +224,7 @@ std::string WebGUIController::openRun(const std::string & files){
     std::string error = openFile(files);
     if(error.size()) return error;
   }
-  myEventList.clear(); // the arrows step through the run (and its chunks)
-  myListPosition = -1;
+  myEventLoop.clear(); // the arrows step through the run (and its chunks)
   myDataSetName.clear();
   return "";
 }
@@ -326,8 +301,7 @@ std::string WebGUIController::openDataSet(const std::string & jsonPath){
     if(error.size()) return error;
     error = checkGrawFileCount(files);
     if(error.size()) return error;
-    myEventList.clear();
-    myListPosition = -1;
+    myEventLoop.clear();
     myDataSetName = name;
     myEventSource->loadDataFile(files);
     myEventSource->loadFileEntry(0);
@@ -341,7 +315,7 @@ std::string WebGUIController::openDataSet(const std::string & jsonPath){
   }
   if(dataDir.empty()) return "The data set "+name+" needs input.eventListDataPath.";
   std::vector<ListedEvent> events;
-  try { events = readEventList(eventListFile); }
+  try { events = readNavigableEventList(eventListFile); }
   catch(const std::exception & e){ return e.what(); }
   if(events.empty()) return "No events in the event list "+eventListFile;
 
@@ -354,9 +328,7 @@ std::string WebGUIController::openDataSet(const std::string & jsonPath){
   aConfig.put("input.singleAsadGrawFile", files.size()>1);
   std::string error = replaceEventSource(aConfig);
   if(error.size()) return error;
-  myEventList = events;
-  myEventListDataDir = dataDir;
-  myListPosition = -1;
+  myEventLoop.init(aConfig, events, dataDir, EventLoop::order_type::listed, eventListFile);
   myDataSetName = name;
 
   error = loadListedEvent(0);
@@ -365,69 +337,15 @@ std::string WebGUIController::openDataSet(const std::string & jsonPath){
     aEvent->setHitFilterConfig(filter_type::threshold, myConfig);
   }
   std::cout<<KBLU<<"WebGUIController: data set "<<RST<<myDataSetName<<KBLU<<" ("<<RST<<jsonPath
-           <<KBLU<<"): "<<RST<<myEventList.size()<<KBLU<<" events"<<RST<<std::endl;
+           <<KBLU<<"): "<<RST<<myEventLoop.size()<<KBLU<<" events"<<RST<<std::endl;
   eventLoaded();
   return error;
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
-std::size_t WebGUIController::framesPerChunk(long runId){
-
-  auto it = myFramesPerChunk.find(runId);
-  if(it!=myFramesPerChunk.end()) return it->second;
-  std::vector<std::string> files = findGrawRunFiles(myEventListDataDir, runId, 0);
-  std::size_t nFrames = 0;
-  if(files.size()){
-    graw::GrawFile aFile;
-    if(aFile.open(files.front())) nFrames = aFile.nFrames();
-  }
-  if(nFrames) myFramesPerChunk[runId] = nFrames;
-  return nFrames;
-}
-/////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////
-int WebGUIController::currentChunk() const {
-
-  // ..._<chunk>.graw
-  const std::string path = myEventSource->getCurrentPath();
-  const std::size_t end = path.rfind(".graw");
-  if(end==std::string::npos || end<4) return -1;
-  try { return std::stoi(path.substr(end-4, 4)); }
-  catch(const std::exception &){ return -1; }
-}
-/////////////////////////////////////////////////////////
-/////////////////////////////////////////////////////////
 std::string WebGUIController::loadListedEvent(long position){
 
-  if(position<0 || position>=(long)myEventList.size()) return "No such event in the event list.";
-  const ListedEvent & aEvent = myEventList[position];
-  if(aEvent.eventId<aEvent.entry) return "Event list: event id smaller than the entry, line "+std::to_string(position+1);
-  // chunk of the event: all chunks of a run have the same number of frames (but the last)
-  const std::size_t nFrames = framesPerChunk(aEvent.runId);
-  if(!nFrames){
-    return "Event list: no GRAW files of run "+std::to_string(aEvent.runId)+" in "+myEventListDataDir;
-  }
-  const int chunk = (aEvent.eventId - aEvent.entry)/nFrames;
-  const bool isLoaded = myEventSource->getCurrentEvent() &&
-                        myEventSource->getCurrentEvent()->GetEventInfo().GetRunId()==aEvent.runId &&
-                        currentChunk()==chunk;
-  if(!isLoaded){
-    std::vector<std::string> files = findGrawRunFiles(myEventListDataDir, aEvent.runId, chunk);
-    if(files.empty()){
-      return "Event list: no chunk "+std::to_string(chunk)+" of run "+std::to_string(aEvent.runId)+" in "+myEventListDataDir;
-    }
-    std::string fileList;
-    for(const auto & aFile: files) fileList += (fileList.empty() ? "" : ",") + aFile;
-    myEventSource->loadDataFile(fileList);
-  }
-  myEventSource->loadFileEntry(aEvent.entry);
-  if(myEventSource->currentEventId()!=aEvent.eventId) myEventSource->loadEventId(aEvent.eventId);
-  myListPosition = position;
-  if(myEventSource->currentEventId()!=aEvent.eventId){
-    return "Event list: event "+std::to_string(aEvent.eventId)+" not found in chunk "+std::to_string(chunk)
-           +" of run "+std::to_string(aEvent.runId);
-  }
-  return "";
+  return myEventLoop.load(*myEventSource, position);
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
@@ -783,7 +701,6 @@ std::string WebGUIController::replaceEventSource(boost::property_tree::ptree & a
   myConfig = aConfig;
   myEventSource = aEventSource;
   setWorkMode();
-  myFramesPerChunk.clear();
   myRangeCalculator.setGasPressure(myConfig.get<double>("conditions.pressure"));
   myRangeCalculator.setGasTemperature(myConfig.get<double>("conditions.temperature"));
   myRecoTool->setGeometry(myEventSource->getGeometry());
@@ -832,9 +749,9 @@ std::string WebGUIController::execute(const crow::json::rvalue & command){
     if(!canNavigate()) return "Event navigation is disabled in ONLINE mode.";
     unsigned long aEventType = updateEventLog(eventType());
     writeCurrentEvent(aEventType);
-    if(myEventList.size()){ // event list: the next listed event
-      if(myListPosition+1>=(long)myEventList.size()) return "Last event of the event list.";
-      std::string error = loadListedEvent(myListPosition+1);
+    if(myEventLoop.size()){ // event list: the next listed event
+      if(myEventLoop.position()+1>=(long)myEventLoop.size()) return "Last event of the event list.";
+      std::string error = loadListedEvent(myEventLoop.position()+1);
       eventLoaded();
       return error;
     }
@@ -851,9 +768,9 @@ std::string WebGUIController::execute(const crow::json::rvalue & command){
   else if(cmd=="previous"){
     if(!canGoBack()) return "Previous event is not available in this mode.";
     updateEventLog(eventType());
-    if(myEventList.size()){ // event list: the previous listed event
-      if(myListPosition<=0) return "First event of the event list.";
-      std::string error = loadListedEvent(myListPosition-1);
+    if(myEventLoop.size()){ // event list: the previous listed event
+      if(myEventLoop.position()<=0) return "First event of the event list.";
+      std::string error = loadListedEvent(myEventLoop.position()-1);
       eventLoaded();
       return error;
     }
@@ -884,10 +801,10 @@ std::string WebGUIController::execute(const crow::json::rvalue & command){
   }
   else if(cmd=="gotoListPosition"){ // 1-based position in the event list
     if(!canNavigate()) return "Event navigation is disabled in ONLINE mode.";
-    if(myEventList.empty()) return "No event list loaded (input.eventList).";
+    if((myEventLoop.size()==0)) return "No event list loaded (input.eventList).";
     long int position = command["position"].i();
-    if(position<1 || position>(long)myEventList.size())
-      return "List position must be between 1 and "+std::to_string(myEventList.size())+".";
+    if(position<1 || position>(long)myEventLoop.size())
+      return "List position must be between 1 and "+std::to_string(myEventLoop.size())+".";
     std::string error = loadListedEvent(position-1);
     eventLoaded();
     return error;
@@ -1007,12 +924,12 @@ crow::json::wvalue WebGUIController::getStatus() const {
   status["dataSet"] = myDataSetName;
   status["nEvents"] = myEventSource ? myEventSource->numberOfEvents() : 0ul;
   status["eventId"] = myEventSource ? myEventSource->currentEventId() : 0ul;
-  if(myEventList.size()){
+  if(myEventLoop.size()){
     // position (1..N) of the event shown in the event list; 0 when another event is shown
-    bool isListed = myListPosition>=0 && myEventSource &&
-                    myEventSource->currentEventId()==myEventList[myListPosition].eventId;
-    status["eventList"]["position"] = isListed ? myListPosition+1 : 0;
-    status["eventList"]["size"] = static_cast<long>(myEventList.size());
+    bool isListed = myEventLoop.position()>=0 && myEventSource &&
+                    myEventSource->currentEventId()==myEventLoop.event(myEventLoop.position()).eventId;
+    status["eventList"]["position"] = isListed ? myEventLoop.position()+1 : 0;
+    status["eventList"]["size"] = static_cast<long>(myEventLoop.size());
   }
   status["entry"] = myEventSource ? myEventSource->currentEntryNumber() : 0ul;
 
@@ -1790,7 +1707,7 @@ crow::json::wvalue WebGUIController::listDataSets() const {
       item["energy"] = aDataSet.get<std::string>("beamParameters.energy", "");
       const std::string listFile = relativeTo(aDataSet.get<std::string>("input.eventList", ""));
       isRun = listFile.empty();
-      if(!isRun) item["events"] = static_cast<long>(readEventList(listFile).size());
+      if(!isRun) item["events"] = static_cast<long>(readNavigableEventList(listFile).size());
       else {
         item["group"] = aDataSet.get<std::string>("run.campaign", baseDir.filename().string());
         item["runType"] = aDataSet.get<std::string>("run.run_type", "");
@@ -1814,7 +1731,7 @@ crow::json::wvalue WebGUIController::listDataSets() const {
   // other GRAW runs in web.grawDataDirs (default: the directory of the event list or the one
   // above the input files)
   std::vector<std::string> dataDirs = split(myConfig.get<std::string>("web.grawDataDirs", ""));
-  if(dataDirs.empty() && myEventListDataDir.size()) dataDirs.push_back(myEventListDataDir);
+  if(dataDirs.empty() && myEventLoop.dataDir().size()) dataDirs.push_back(myEventLoop.dataDir());
   if(dataDirs.empty() && myEventSource){
     fs::path current = myEventSource->getCurrentPath();
     current = current.string().substr(0, current.string().find(','));

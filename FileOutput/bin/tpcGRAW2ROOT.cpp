@@ -13,6 +13,7 @@
 #include "TPCReco/ConfigManager.h"
 #include "TPCReco/DataSet.h"
 #include "TPCReco/EventList.h"
+#include "TPCReco/EventLoop.h"
 #include "TPCReco/EventSourceFactory.h"
 #include "TPCReco/FileOutput.h"
 #include "TPCReco/GrawChunkPath.h"
@@ -22,70 +23,31 @@
 /////////////////////////////////////////////////////////////
 // Input events:
 //  - input.dataFile: all events of the input files (sequential loop),
-//  - input.eventList (with input.eventListDataPath, without input.dataFile): the listed events,
-//    read chunk by chunk from the GRAW files of their runs, as in tpcWebGUI and tpcReco,
+//  - input.eventList: every listed event, read chunk by chunk from the GRAW files of its run in
+//    input.eventListDataPath (default: the directory above the run directory of input.dataFile;
+//    input.dataFile may be empty); the same selection as in tpcReco, tpcGUI and tpcWebGUI (EventLoop),
 //  - input.dataSet: a data set JSON (tpcWebGUI data sets): its settings and input (run or event list).
 // input.recoEventFile: the tracks are read from this file (e.g. clicked in tpcWebGUI) instead of
 // being reconstructed; only events with a stored track are written. Without input.dataFile and
 // input.eventList, the events of this file are read from the GRAW files in input.eventListDataPath.
 /////////////////////////////////////////////////////////////
 namespace {
-
-/// event located in its GRAW chunk
-struct ChunkedEvent {
-  long runId;
-  int chunk;
-  long entry; // -1: unknown
-  unsigned long eventId;
-  bool operator<(const ChunkedEvent & other) const {
-    return std::tie(runId, chunk, entry, eventId) < std::tie(other.runId, other.chunk, other.entry, other.eventId);
-  }
-};
-
-std::string joinFiles(const std::vector<std::string> & files){
-  std::string fileList;
-  for(const auto & aFile: files) fileList += (fileList.empty() ? "" : ",") + aFile;
-  return fileList;
-}
-
-/// frames per GRAW chunk of a run (from its chunk 0), cached; 0 when the run is not found
-std::size_t framesPerChunk(const std::string & dataDir, long runId){
-  static std::map<long, std::size_t> cache;
-  auto it = cache.find(runId);
-  if(it==cache.end()){
-    const std::vector<std::string> files = findGrawRunFiles(dataDir, runId, 0);
-    it = cache.emplace(runId, files.empty() ? 0 : grawFramesPerChunk(files.front())).first;
-    if(!it->second) std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<"no GRAW files of run "<<runId<<" in "<<dataDir<<std::endl;
-  }
-  return it->second;
-}
-
-/// the events of the event list, located in their chunks; nNotLocated: events without a chunk
-std::vector<ChunkedEvent> chunkListedEvents(const std::string & eventListFile, const std::string & dataDir,
+/// the events of the file with tracks, with their entry in the GRAW chunk (event id - chunk*frames per chunk)
+std::vector<ListedEvent> locateStoredEvents(const StoredRecoEvents & aStore, ListedEventLoader & aLoader,
                                             unsigned long & nNotLocated){
-  std::vector<ChunkedEvent> events;
-  std::set<std::pair<long, unsigned long> > seen;
-  for(const auto & aEvent: readEventList(eventListFile)){
-    if(!aEvent.hasRun() || !aEvent.hasEntry()){
-      throw std::runtime_error("input.eventList without input.dataFile needs 'runId , entry , eventId' lines: "+eventListFile);
-    }
-    if(!seen.insert({aEvent.runId, aEvent.eventId}).second) continue; // listed twice
-    const int chunk = listedEventChunk(aEvent, framesPerChunk(dataDir, aEvent.runId));
-    if(chunk<0){ ++nNotLocated; continue; }
-    events.push_back({aEvent.runId, chunk, aEvent.entry, aEvent.eventId});
-  }
-  return events;
-}
-
-/// the events of the file with tracks, located in their chunks (event id / frames per chunk)
-std::vector<ChunkedEvent> chunkStoredEvents(const StoredRecoEvents & aStore, const std::string & dataDir,
-                                            unsigned long & nNotLocated){
-  std::vector<ChunkedEvent> events;
+  std::vector<ListedEvent> events;
   for(const auto & key: aStore.keys()){
-    const std::size_t nFrames = framesPerChunk(dataDir, key.first);
-    if(!nFrames){ ++nNotLocated; continue; }
-    const int chunk = key.second/nFrames;
-    events.push_back({key.first, chunk, long(key.second - chunk*nFrames), key.second});
+    const std::size_t nFrames = aLoader.framesPerChunk(key.first);
+    if(!nFrames){
+      std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<"no GRAW files of run "<<key.first<<" in "<<aLoader.getDataDir()<<std::endl;
+      ++nNotLocated;
+      continue;
+    }
+    ListedEvent aEvent;
+    aEvent.runId = key.first;
+    aEvent.eventId = key.second;
+    aEvent.entry = key.second%nFrames;
+    events.push_back(aEvent);
   }
   return events;
 }
@@ -120,54 +82,47 @@ int main(int argc, char** argv) {
     std::cout<<KBLU<<"Tracks from "<<RST<<recoEventFile<<KBLU<<": "<<RST<<myStoredEvents->size()<<KBLU<<" events"<<RST<<std::endl;
   }
 
-  // events located in GRAW chunks: event list, or the events of the file with tracks
+  // input events (EventLoop, the same selection as in tpcReco, tpcGUI and tpcWebGUI): the input files,
+  // every event of input.eventList, or without both the events of the file with tracks
   const std::string eventListFile = myConfig.get<std::string>("input.eventList", "");
-  const std::string dataDir = myConfig.get<std::string>("input.eventListDataPath", "");
-  const bool isSequential = !myConfig.get<std::string>("input.dataFile", "").empty();
-  std::vector<ChunkedEvent> chunkedEvents;
-  unsigned long nNotLocated = 0;
-  if(!isSequential){
-    if(eventListFile.empty() && !myStoredEvents){
-      std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<"no input: set input.dataFile, input.eventList, input.dataSet or input.recoEventFile"<<std::endl;
-      return 1;
-    }
-    if(dataDir.empty()){
-      std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<"input.eventList or input.recoEventFile without input.dataFile needs input.eventListDataPath"<<std::endl;
-      return 1;
-    }
-    try {
-      chunkedEvents = eventListFile.size() ? chunkListedEvents(eventListFile, dataDir, nNotLocated) :
-                                             chunkStoredEvents(*myStoredEvents, dataDir, nNotLocated);
-    }
-    catch(const std::exception & e){
-      std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<e.what()<<std::endl;
-      return 1;
-    }
-    if(myStoredEvents){ // only events with a stored track
-      const auto aEnd = std::remove_if(chunkedEvents.begin(), chunkedEvents.end(), [&](const ChunkedEvent & aEvent){
-        return !myStoredEvents->contains(aEvent.runId, aEvent.eventId); });
-      if(aEnd!=chunkedEvents.end()){
-        std::cout<<KBLU<<"Event list: "<<RST<<chunkedEvents.end()-aEnd<<KBLU<<" listed events without a track in "<<RST
-                 <<recoEventFile<<KBLU<<" skipped"<<RST<<std::endl;
+  const bool hasDataFile = !myConfig.get<std::string>("input.dataFile", "").empty();
+  EventLoop myEventLoop;
+  try {
+    if(eventListFile.size() || (myStoredEvents && !hasDataFile)){
+      std::vector<ListedEvent> events;
+      unsigned long nNotLocated = 0;
+      if(eventListFile.size()) events = readEventList(eventListFile);
+      else {
+        ListedEventLoader aLoader;
+        aLoader.setDataDir(eventListDataDir(myConfig));
+        if(aLoader.getDataDir().empty()) throw std::runtime_error("input.recoEventFile without input.dataFile needs input.eventListDataPath");
+        events = locateStoredEvents(*myStoredEvents, aLoader, nNotLocated);
+        if(nNotLocated) std::cout<<KBLU<<"tpcGRAW2ROOT: "<<RST<<nNotLocated<<KBLU<<" events of "<<RST<<recoEventFile<<KBLU<<" not located"<<RST<<std::endl;
       }
-      chunkedEvents.erase(aEnd, chunkedEvents.end());
+      if(myStoredEvents){ // only events with a stored track
+        const auto aEnd = std::remove_if(events.begin(), events.end(), [&](const ListedEvent & aEvent){
+          return !myStoredEvents->contains(aEvent.runId, aEvent.eventId); });
+        if(aEnd!=events.end()){
+          std::cout<<KBLU<<"Event list: "<<RST<<events.end()-aEnd<<KBLU<<" listed events without a track in "<<RST
+                   <<recoEventFile<<KBLU<<" skipped"<<RST<<std::endl;
+        }
+        events.erase(aEnd, events.end());
+      }
+      myEventLoop.init(myConfig, events, "", EventLoop::order_type::chunked,
+                       eventListFile.size() ? eventListFile : recoEventFile);
+      if(outputStem.empty()) outputStem = boost::filesystem::path(eventListFile.size() ? eventListFile : recoEventFile).stem().string();
+      // output file name from the list / data set instead of the GRAW files of the first event
+      const std::string fileName = myConfig.get<std::string>("output.fileName");
+      if(fileName.find(".root")==std::string::npos) myConfig.put("output.fileName", fileName+"_"+outputStem+".root");
     }
-    std::sort(chunkedEvents.begin(), chunkedEvents.end()); // one pass over each chunk
-    std::vector<std::string> files;
-    for(const auto & aEvent: chunkedEvents){ // the event source is made for the chunk of the first event
-      files = findGrawRunFiles(dataDir, aEvent.runId, aEvent.chunk);
-      if(files.size()) break;
+    else if(!hasDataFile){
+      throw std::runtime_error("no input: set input.dataFile, input.eventList, input.dataSet or input.recoEventFile");
     }
-    if(files.empty()){
-      std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<"no GRAW files of the selected events in "<<dataDir<<std::endl;
-      return 1;
-    }
-    myConfig.put("input.dataFile", joinFiles(files));
-    myConfig.put("input.singleAsadGrawFile", files.size()>1);
-    if(outputStem.empty()) outputStem = boost::filesystem::path(eventListFile.size() ? eventListFile : recoEventFile).stem().string();
-    // output file name from the list / data set instead of the GRAW files of the first event
-    const std::string fileName = myConfig.get<std::string>("output.fileName");
-    if(fileName.find(".root")==std::string::npos) myConfig.put("output.fileName", fileName+"_"+outputStem+".root");
+    else myEventLoop.init(myConfig, EventLoop::order_type::chunked);
+  }
+  catch(const std::exception & e){
+    std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<e.what()<<std::endl;
+    return 1;
   }
 
   std::shared_ptr<EventSourceBase> myEventSource = EventSourceFactory::makeEventSourceObject(myConfig);
@@ -194,54 +149,8 @@ int main(int argc, char** argv) {
     ++nWritten;
   };
 
-  if(isSequential){
-    while(myEventSource->getNextEventLoop()) writeEvent();
-  }
-  else {
-    // chunk by chunk
-    const long maxNevents = myConfig.get<long>("input.readNEvents");
-    auto passesEventFilter = [&](){
-      return !myEventSource->getEventFilter().isEnabled() || myEventSource->getEventFilter().pass(*myEventSource);
-    };
-    unsigned long nFound = 0, nMissing = 0, nFiltered = 0, nProcessed = 0;
-    long currentRun = -1;
-    int currentChunk = -1;
-    bool isChunkLoaded = false;
-    std::string openFiles = myConfig.get<std::string>("input.dataFile");
-    for(const auto & aEvent: chunkedEvents){
-      if(maxNevents>=0 && (long)nProcessed>=maxNevents) break;
-      if(aEvent.runId!=currentRun || aEvent.chunk!=currentChunk){
-        currentRun = aEvent.runId;
-        currentChunk = aEvent.chunk;
-        const std::vector<std::string> files = findGrawRunFiles(dataDir, currentRun, currentChunk);
-        isChunkLoaded = files.size()>0;
-        if(isChunkLoaded && joinFiles(files)!=openFiles){
-          openFiles = joinFiles(files);
-          myEventSource->loadDataFile(openFiles);
-        }
-        if(isChunkLoaded) std::cout<<KBLU<<"tpcGRAW2ROOT: run "<<RST<<currentRun<<KBLU<<" chunk "<<RST<<currentChunk<<std::endl;
-        else std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<"no chunk "<<currentChunk<<" of run "<<currentRun<<" in "<<dataDir<<std::endl;
-      }
-      ++nProcessed;
-      if(!isChunkLoaded){ ++nMissing; continue; }
-      // the entry first, then the search by event id (loadEventId needs a loaded entry)
-      const long nEntries = myEventSource->numberOfEvents();
-      myEventSource->loadFileEntry(aEvent.entry>=0 && aEvent.entry<nEntries ? aEvent.entry : 0);
-      if(myEventSource->currentEventId()!=aEvent.eventId) myEventSource->loadEventId(aEvent.eventId);
-      if(myEventSource->currentEventId()!=aEvent.eventId ||
-         myEventSource->getCurrentEvent()->GetEventInfo().GetRunId()!=aEvent.runId){
-        std::cerr<<KRED<<"tpcGRAW2ROOT: "<<RST<<"event "<<aEvent.eventId<<" of run "<<aEvent.runId<<" not found"<<std::endl;
-        ++nMissing;
-        continue;
-      }
-      ++nFound;
-      if(!passesEventFilter()){ ++nFiltered; continue; }
-      writeEvent();
-    }
-    std::cout<<KBLU<<"tpcGRAW2ROOT: "<<RST<<nFound<<KBLU<<" of "<<RST<<chunkedEvents.size()+nNotLocated
-             <<KBLU<<" events found, "<<RST<<nMissing+nNotLocated<<KBLU<<" not found, "<<RST<<nFiltered
-             <<KBLU<<" rejected by the event filter"<<RST<<std::endl;
-  }
+  while(myEventLoop.next(*myEventSource)) writeEvent(); // at most input.readNEvents events
+  myEventLoop.printSummary("tpcGRAW2ROOT");
   std::cout<<KBLU<<"tpcGRAW2ROOT: "<<RST<<nWritten<<KBLU<<" events passed to the output"<<RST;
   if(myStoredEvents) std::cout<<KBLU<<", "<<RST<<nNoTrack<<KBLU<<" without a track in "<<RST<<recoEventFile;
   std::cout<<std::endl;
