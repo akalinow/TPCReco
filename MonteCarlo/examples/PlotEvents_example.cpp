@@ -1,3 +1,7 @@
+// Draws the generator-level Track3D collections (TPCRecoData/RecoEvent, EventFileExporter output) together with the
+// drift cage to Generated_wirePlotTrack3D.pdf and .C. Usage (ConfigManager options, see --help):
+//   PlotEvents_example [config.json] --input.geometryFile <geometry.dat> --input.dataFile <file.root>
+//                      [--input.readNEvents <N>]   (-1 = all events)
 #include "TFile.h"
 #include "TTree.h"
 #include "TCanvas.h"
@@ -6,37 +10,9 @@
 #include "TPCReco/GeometryTPC.h"
 #include "TPCReco/Track3D.h"
 
-#include <boost/program_options.hpp>
-
-boost::program_options::variables_map parseCmdLineArgs(int argc, char **argv){
-
-    boost::program_options::options_description cmdLineOptDesc("Allowed command line options");
-
-    cmdLineOptDesc.add_options()
-            ("help", "produce help message")
-            ("geometryFile",  boost::program_options::value<std::string>(), "string - path to TPC geometry file")
-            ("dataFile",  boost::program_options::value<std::string>(), "string - path to ROOT data file")
-            ("maxNevents", boost::program_options::value<Long64_t>(), "int - number of events to process, default: all");
-
-    boost::program_options::variables_map varMap;
-
-    try {
-        boost::program_options::store(boost::program_options::parse_command_line(argc, argv, cmdLineOptDesc), varMap);
-        if (varMap.count("help") || varMap.size()==1) {
-            std::cout << std::endl
-                      << "PlotEvents [options]" << std::endl << std::endl;
-            std::cout << cmdLineOptDesc << std::endl;
-            exit(1);
-        }
-        boost::program_options::notify(varMap);
-    } catch (const std::exception &e) {
-        std::cerr << e.what() << '\n';
-        std::cout << cmdLineOptDesc << std::endl;
-        exit(1);
-    }
-
-    return varMap;
-}
+#include "TPCReco/ConfigManager.h"
+#include <algorithm>
+#include <iostream>
 
 void wirePlotDriftCage3D(std::unique_ptr<TCanvas> &outputCanvas, const std::shared_ptr<GeometryTPC>& aGeometry, bool simul_ext_trg_flag) {
 
@@ -91,22 +67,19 @@ void wirePlotTrack3D(std::unique_ptr<TCanvas> &outputCanvas, Track3D *aTrack, Co
 }
 
 int main(int argc, char** argv){
-    auto varMap = parseCmdLineArgs(argc, argv);
-    if(!varMap.count("geometryFile")){
-        std::cerr<<"geometryFile not provided, quitting!"<<std::endl;
+    ConfigManager cm;
+    boost::property_tree::ptree myConfig = cm.getConfig(argc, argv);
+    if(cm.isHelpMode()) return 0;
+
+    const auto geometryFileName = myConfig.get<std::string>("input.geometryFile");
+    const auto dataFileName = myConfig.get<std::string>("input.dataFile");
+    if(geometryFileName.empty() || dataFileName.empty()){
+        std::cerr<<"Give the geometry and the data file: "<<argv[0]
+                 <<" --input.geometryFile <geometry.dat> --input.dataFile <file.root> [--input.readNEvents <N>]"<<std::endl;
         return -1;
     }
 
-
-
-
-    if(!varMap.count("dataFile")){
-        std::cerr<<"dataFile not provided, quitting!"<<std::endl;
-        return -1;
-    }
-
-    auto geometry = std::make_shared<GeometryTPC>(varMap["geometryFile"].as<std::string>().c_str());
-    auto dataFileName = varMap["dataFile"].as<std::string>();
+    auto geometry = std::make_shared<GeometryTPC>(geometryFileName.c_str());
 
     std::unique_ptr<TFile> dataFile{TFile::Open(dataFileName.c_str())};
     if(!dataFile){
@@ -129,9 +102,8 @@ int main(int argc, char** argv){
 
     auto nEventsToDraw = trackTree->GetEntries();
 
-    if(varMap.count("maxNevents")){
-        nEventsToDraw = std::min(nEventsToDraw, varMap["maxNevents"].as<Long64_t>());
-    }
+    const Long64_t maxNevents = myConfig.get<int>("input.readNEvents");
+    if(maxNevents >= 0) nEventsToDraw = std::min(nEventsToDraw, maxNevents);
 
     //draw detector:
     wirePlotDriftCage3D(c,geometry,true);

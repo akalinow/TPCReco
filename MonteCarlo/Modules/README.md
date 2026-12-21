@@ -639,7 +639,7 @@ with dE/dx plots per event (first 10 events in this case) as well as several sum
 ```Shell
 cd resources
 ../bin/makeMCTrackTree ../config/config_GUI_MC.json --input.controllerConfigPath=../config/montecarlo_1prong_gun.json --input.readNEvents=10000
-../bin/examples/DrawBragg_example SimEvent_Track3D_SingleAlpha_MC.root 10
+../bin/examples/DrawBragg_example --input.dataFile=SimEvent_Track3D_SingleAlpha_MC.root --input.readNEvents=10
 ```
 
 ## $\alpha$+<sup>12</sup>C prong gun
@@ -670,8 +670,8 @@ The visualisation accounts for apparent track shift along Z_DET coordinate due t
 cd resources
 ../bin/makeMCTrackTree ../config/config_GUI_MC.json --input.readNEvents=1000
 ../bin/examples/PlotEvents_example \
-       --geometryFile geometry_ELITPC_190mbar_3332Vdrift_25MHz.dat \
-       --dataFile SimEvent_Track3D_TwoProngE1E2_MC.root
+       --input.geometryFile=geometry_ELITPC_190mbar_3332Vdrift_25MHz.dat \
+       --input.dataFile=SimEvent_Track3D_TwoProngE1E2_MC.root
 root -l -x Generated_wirePlotTrack3D.C
 ```
 

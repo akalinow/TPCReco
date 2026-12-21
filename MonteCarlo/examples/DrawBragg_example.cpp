@@ -1,4 +1,11 @@
+// Draws dE/dx (Bragg) curves of the simulated tracks of a ROOT file with SimEvent (EventFileExporter output) to
+// bragg.pdf, with the reference curve of a 3 MeV alpha particle. Usage (ConfigManager options, see --help):
+//   DrawBragg_example [config.json] --input.dataFile <SimEvent ROOT file> [--input.readNEvents <N>]
+// readNEvents: number of events with individual curves (-1 = all); the gas of the reference curve is CO2 at
+// conditions.pressure [mbar] and conditions.temperature [K].
 #include "TPCReco/SimEvent.h"
+#include "TPCReco/ConfigManager.h"
+#include "TPCReco/colorText.h"
 #include "TTree.h"
 #include "TFile.h"
 #include "TCanvas.h"
@@ -15,34 +22,34 @@
 
 
 int main(int argc, char **argv) {
-    const double reference_gas_pressure = 190.0; // mbar
-    const double reference_gas_temperature = 273.15 + 20.0; // K
+    ConfigManager cm;
+    boost::property_tree::ptree myConfig = cm.getConfig(argc, argv);
+    if(cm.isHelpMode()) return 0;
+
+    const double reference_gas_pressure = myConfig.get<double>("conditions.pressure"); // mbar
+    const double reference_gas_temperature = myConfig.get<double>("conditions.temperature"); // K
     const gas_mixture_type reference_gas_mixture = gas_mixture_type::CO2; // see CommonDefinitions.h
     const double reference_particle_Ekin = 3.0; // MeV
     const pid_type reference_particle_PID = pid_type::ALPHA; // see CommonDefinitions.h
 
     gStyle->SetOptStat(0);
     gStyle->SetNumberContours(999);
-    int nEventsToDraw = 0;
-    std::string fname;
-    if (argc < 2) {
-        std::cout << "Usage: " << argv[0] << " <input_ROOT_filename> [<number_of_events_to_draw>]" << std::endl;
-        std::cout << "Opens existing <input_ROOT_file> with SimEvent/SimTrack/SimHits info and creates" << std::endl
-		  << "dE/dx curves per event as well as several summary plots for the entire ROOT file." << std::endl
-		  << "If optional <number_of_events_to_draw> argument is provided then only specified number" << std::endl
-		  << "of individual dE/dx curves will be drawn (default=0)." << std::endl;
+    const std::string fname = myConfig.get<std::string>("input.dataFile");
+    if (fname.empty()) {
+        std::cerr << KRED << "Give the ROOT file with SimEvent: " << RST << argv[0]
+                  << " --input.dataFile <file.root> [--input.readNEvents <number of events to draw>]" << std::endl;
         return 1;
-    } else if (argc >= 2) {
-        fname = argv[1];
     }
 
-
-    auto f = new TFile(fname.c_str());
-    TTree *t;
-    f->GetObject("TPCData", t);
-    if (argc > 2)
-        nEventsToDraw = atoi(argv[2]);
-    else
+    auto f = TFile::Open(fname.c_str());
+    TTree *t = nullptr;
+    if (f) f->GetObject("TPCData", t);
+    if (!t) {
+        std::cerr << KRED << "No TPCData tree in: " << RST << fname << std::endl;
+        return 1;
+    }
+    int nEventsToDraw = myConfig.get<int>("input.readNEvents");
+    if (nEventsToDraw < 0 || nEventsToDraw > t->GetEntries())
         nEventsToDraw = t->GetEntries();
 
     auto event = new SimEvent();
@@ -133,7 +140,7 @@ int main(int argc, char **argv) {
 
     }
 
-    auto rCal = std::make_unique<IonRangeCalculator>("./", reference_gas_mixture, reference_gas_pressure, reference_gas_temperature);
+    auto rCal = std::make_unique<IonRangeCalculator>(reference_gas_mixture, reference_gas_pressure, reference_gas_temperature);
     auto g = rCal->getIonBraggCurveMeVPerMM(reference_particle_PID, reference_particle_Ekin, 1000);
 
     c->SetGridx();
