@@ -623,6 +623,14 @@ as [config_GUI_MC.json](../../GUI/config/config_GUI_MC.json), the controller fil
 and the number of events with `--input.readNEvents`. Besides its own output (the MC track tree), the chain writes the
 ROOT file of [EventFileExporter](#eventfileexporter), when that module is in the `ModuleSequence`.
 
+The generator alone (no simulation, digitization or reconstruction) can be checked with
+[EventGenerator_example](../examples/EventGenerator_example.cpp): it uses the `ModuleConfiguration.Generator.EventGenerator`
+block of a controller file and plots the generator-level kinematics to `plots.pdf`, e.g.
+```Shell
+cd resources
+../bin/examples/EventGenerator_example --input.controllerConfigPath=../config/montecarlo_O16_E1E2.json --input.readNEvents=10000
+```
+
 ## Single $\alpha$ 
 [montecarlo_1prong_gun.json](../config/montecarlo_1prong_gun.json) - mono-energetic alpha-particles of 3 MeV are emitted along X_DET axis from a fixed point in the center of TPC's active volume and
 stopped in CO<sub>2</sub> gas kept at 190 mbar pressure.

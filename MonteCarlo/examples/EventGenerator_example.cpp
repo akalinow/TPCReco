@@ -1,5 +1,14 @@
 
+// Generates events with the EventGenerator of a Monte Carlo controller file and plots the generator-level
+// kinematics to plots.pdf. Usage (ConfigManager options, see --help):
+//   EventGenerator_example [config.json] --input.controllerConfigPath <controller.json> --input.readNEvents <N>
+// The generator settings are taken from ModuleConfiguration.Generator.EventGenerator of the controller file;
+// the random seed is its RandomSeed (0 or absent: a different seed for every run).
 #include "TPCReco/EventGenerator.h"
+#include "TPCReco/ConfigManager.h"
+#include "TPCReco/colorText.h"
+#include <boost/property_tree/json_parser.hpp>
+#include <iostream>
 #include "Math/EulerAngles.h"
 #include "Math/LorentzRotation.h"
 #include "TFile.h"
@@ -12,7 +21,6 @@
 
 
 void generateEventsAndMakePlots(EventGenerator &g, int nEvents) {
-    gRandom->SetSeed(0);
     gStyle->SetOptStat(0);
     gStyle->SetNumberContours(999);
     //definition of plots:
@@ -166,13 +174,27 @@ void generateEventsAndMakePlots(EventGenerator &g, int nEvents) {
 ////////////////////////////////////////////////////////////////
 ////////////////////////////////////////////////////////////////
 int main(int argc, char **argv) {
-    if (argc < 3) {
-        std::cout << "usage: " + std::string(argv[0]) + " <config file> <number of events to generate>\n";
-        return -1;
-    }
-    auto nEvents = std::atoi(argv[2]);
+    ConfigManager cm;
+    boost::property_tree::ptree myConfig = cm.getConfig(argc, argv);
+    if(cm.isHelpMode()) return 0;
 
-    auto g = EventGenerator(argv[1]);
+    const auto controllerPath = myConfig.get<std::string>("input.controllerConfigPath");
+    const auto nEvents = myConfig.get<int>("input.readNEvents");
+    if(controllerPath.empty() || nEvents < 1) {
+        std::cerr << KRED << "Give the controller file and the number of events: " << RST << argv[0]
+                  << " --input.controllerConfigPath <controller.json> --input.readNEvents <N>" << std::endl;
+        return 1;
+    }
+
+    boost::property_tree::ptree controllerConfig;
+    boost::property_tree::read_json(controllerPath, controllerConfig);
+    auto generatorNode = controllerConfig.get_child_optional("ModuleConfiguration.Generator.EventGenerator");
+    if(!generatorNode) {
+        std::cerr << KRED << "No ModuleConfiguration.Generator.EventGenerator in: " << RST << controllerPath << std::endl;
+        return 1;
+    }
+
+    auto g = EventGenerator(*generatorNode);
     generateEventsAndMakePlots(g, nEvents);
 
 
