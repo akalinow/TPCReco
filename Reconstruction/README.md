@@ -229,9 +229,18 @@ Options:
 * `dEdxPhysicsConstraint` (default off): the recoil range is also fitted with the O16 → C12 + α
   and O18 → C14 + α kinematics, within ±`dEdxCarbonRangeMargin`, and the best of the three is kept.
 
-Known issue: in a bad fit (`dEdxFitLoss` ≈ 0.6–0.8 instead of ≈ 0.01), the vertex sits about 10 mm
-from the α end and the α Bragg peak is taken as the carbon. The restarts all begin from the same
-initial parameters, so they do not escape this minimum. Select good fits with `dEdxFitLoss < 0.1`.
+Known issue: in a bad fit, the vertex sits about 10 mm from the α end and the α Bragg peak is taken
+as the carbon. The restarts all begin from the same initial parameters, so they do not escape this
+minimum. Select good fits with `dEdxFitLoss < 0.005`.
+
+`dEdxFitLoss` (`dEdxFitter::getLoss()`) is the mean squared residual per fitted bin of the profile
+normalised to its maximum. On this scale good fits are ≈ 5·10⁻⁴ and wrong minima ≈ 2·10⁻². In the
+4f10e5d8 production the median for α + C events with R ≈ 1 is 3·10⁻⁴. `getRawLoss()` keeps the
+minimised sum.
+
+The scale changed in bdf7b181 (20 Nov 2026), so ntuples made before it use the old one. There,
+`dEdxFitLoss` is ≈ 0.01 for good fits and ≈ 0.6–0.8 for bad ones, and the cut was `dEdxFitLoss < 0.1`
+(≈ 0.005 on the new scale). An example is the 18 Nov ntuples from 2686a4a.
 
 ### 11. Other α–C orientation by R (optional, default off)
 
