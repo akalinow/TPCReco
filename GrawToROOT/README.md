@@ -22,6 +22,20 @@ nor the XCFG frame format files.
   masked, the mask is extended by ±`quietMaskCells` (20) time cells and ±`quietMaskStrips` (3) strips of the same
   direction, and channels with fewer than `quietMinCells` (100) unmasked cells are left unchanged.
   Switched on with `pedestal.quietCells` (default `false`) in `EventSourceGRAW` and `EventSourceMultiGRAW`.
+* `PedestalCalculatorCommonMode` ([PedestalCalculatorCommonMode.h](include/TPCReco/PedestalCalculatorCommonMode.h)) –
+  optional common-mode pedestal, run on the `PEventTPC` after `PedestalCalculatorGRAW` and before the quiet-cell
+  pass. The FPN channels do not see the crosstalk inside an AGET chip (a positive copy of the chip's signals on all
+  its channels, a few ADC, up to 30 ADC) and carry an inverted copy of the signals of the other AsAd pair, which the
+  FPN subtraction writes onto every channel (−10 to −14 ADC shadows in large events; HIgS 2022 data,
+  `WarsawTPC_Claude/code/11_crosstalk.ipynb`, sections 11–12). Per chip and time cell the class replaces the FPN
+  average by the median of the chip's quiet strips (raw minus the channel constant): no cell above
+  `commonModeThreshold` (35 ADC) and more than `commonModeMinDistance` (10) strips from the nearest signal strip of the
+  same direction (strip numbers, all sections together). Chips with fewer than `commonModeMinStrips` (8) quiet strips,
+  i.e. covered by the track, get the median common mode of the other chips of the AsAd (else of the paired AsAd,
+  0↔1, 2↔3) plus `commonModeKappa` (1.35 × 10⁻³) × the chip's summed signal channels; without such chips the FPN
+  subtraction is kept. On HIgS 2022 data: quiet strips at the signal peak +2.6 → +0.2 ADC in chips with signal,
+  signal charge −1 to −3 %, −5 to −10 % in chips covered by the track.
+  Switched on with `pedestal.commonMode` (default `false`) in `EventSourceGRAW` and `EventSourceMultiGRAW`.
 
 The event sources `EventSourceGRAW` (all ASAD boards in one file) and
 `EventSourceMultiGRAW` (one file per ASAD board) in the EventSources module
@@ -72,9 +86,11 @@ Data items follow the header:
   frame headers and all samples with the GET reader.
 * `PedestalCalculatorQuietCell_tst` – quiet-cell correction on synthetic events (flat offset, masking of
   the signal and its neighbours, minimum number of quiet cells, threshold and mask settings).
+* `PedestalCalculatorCommonMode_tst` – common-mode correction on synthetic events (common waveform, FPN added back,
+  strips near the signal excluded, AsAd and paired-AsAd fallback, no fallback chip, minimum number of quiet strips).
 * `GrawToROOT_tst` (FileOutput module) – conversion of the test data to ROOT.
 
 ```Shell
 cd build
-ctest -R "Graw|PedestalCalculatorQuietCell" --output-on-failure
+ctest -R "Graw|PedestalCalculator" --output-on-failure
 ```

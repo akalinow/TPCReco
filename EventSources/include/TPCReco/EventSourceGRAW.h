@@ -13,6 +13,7 @@
 #include "TPCReco/EventRaw.h"
 #include "TPCReco/PedestalCalculatorGRAW.h"
 #include "TPCReco/PedestalCalculatorQuietCell.h"
+#include "TPCReco/PedestalCalculatorCommonMode.h"
 #include <boost/property_tree/json_parser.hpp>
 
 class EventSourceGRAW: public EventSourceBase {
@@ -95,10 +96,14 @@ protected: // needed for EventSourceMultiGRAW
 
   bool removePedestal{true};
 
-  // optional second pass of the pedestal subtraction (pedestal.quietCells), see PedestalCalculatorQuietCell
+  // optional second passes of the pedestal subtraction, applied to the filled event in this order:
+  // common mode of the quiet strips instead of the FPN (pedestal.commonMode), see PedestalCalculatorCommonMode,
+  // then the quiet-cell correction (pedestal.quietCells), see PedestalCalculatorQuietCell
+  bool commonModePedestal{false};
+  PedestalCalculatorCommonMode myCommonModePedestal;
   bool quietCellPedestal{false};
   PedestalCalculatorQuietCell myQuietCellPedestal;
-  void applyQuietCellPedestal();
+  void applySecondPassPedestal();
 
 private:
   unsigned long int startingEventIndex{0};

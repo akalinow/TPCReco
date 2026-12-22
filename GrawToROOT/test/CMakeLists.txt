@@ -16,3 +16,6 @@ endif()
 
 add_unit_test(PedestalCalculatorQuietCell_tst GrawToROOT)
 target_compile_definitions(PedestalCalculatorQuietCell_tst PRIVATE ${TEST_DEFINITIONS})
+
+add_unit_test(PedestalCalculatorCommonMode_tst GrawToROOT)
+target_compile_definitions(PedestalCalculatorCommonMode_tst PRIVATE ${TEST_DEFINITIONS})

@@ -35,6 +35,9 @@ class PedestalCalculator {
   //  double GetPedestalCorrection(int iChannelGlobal, int agentId, int iCell);
   double GetPedestalCorrection(int coboId, int asadId, int agetId, int chanId, int iCell);
   void CalculateEventPedestals(const std::shared_ptr<eventraw::EventRaw> eRaw);
+  // average FPN of the AGET subtracted in a cell of the signal window, relative to its mean over the pedestal cells
+  // (the part of the subtracted baseline that changes along the frame); 0 outside the signal window
+  double GetFpnShift(int coboId, int asadId, int agetId, int iCell) const;
 
   int GetMinSignalCell() const {return minSignalCell;}
   int GetMaxSignalCell() const {return maxSignalCell;}

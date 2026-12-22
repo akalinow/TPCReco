@@ -215,6 +215,36 @@
         "defaultValue": 506,
         "description": "Signal time cell range - maximal value.\nType: int"
     },
+    "commonMode":{
+        "group": "pedestal",
+        "type": "bool",
+        "defaultValue": false,
+        "description": "Second pass of the pedestal subtraction (before quietCells): per AGET chip and time cell the FPN average is replaced by the median of the chip's quiet strips (no cell above commonModeThreshold, more than commonModeMinDistance strips from a signal strip of the same direction). Chips with fewer than commonModeMinStrips quiet strips: median common mode of the other chips of the AsAd (else of the paired AsAd) plus commonModeKappa x the chip's summed signal; without such chips the FPN subtraction is kept. Removes the crosstalk inside the chips and the inverted copy of the other AsAd pair carried by the FPN channels (WarsawTPC_Claude/code/11_crosstalk.ipynb, section 12).\nType: bool"
+    },
+    "commonModeThreshold":{
+        "group": "pedestal",
+        "type": "float",
+        "defaultValue": 35,
+        "description": "commonMode: a channel with any cell above this value [ADC] after the first pass is a signal channel.\nType: float"
+    },
+    "commonModeMinDistance":{
+        "group": "pedestal",
+        "type": "int",
+        "defaultValue": 10,
+        "description": "commonMode: quiet strips are more than this number of strips from the nearest signal strip of the same direction (strip numbers, all sections together).\nType: int"
+    },
+    "commonModeMinStrips":{
+        "group": "pedestal",
+        "type": "int",
+        "defaultValue": 8,
+        "description": "commonMode: minimal number of quiet strips of a chip for its own common mode; otherwise the AsAd fallback.\nType: int"
+    },
+    "commonModeKappa":{
+        "group": "pedestal",
+        "type": "float",
+        "defaultValue": 0.00135,
+        "description": "commonMode: crosstalk of a chip covered by the track, as a fraction of the chip's summed signal channels (HIgS 2022: 1.34 / 1.30 / 1.43e-3 at 130 / 190 / 250 mbar).\nType: float"
+    },
     "quietCells":{
         "group": "pedestal",
         "type": "bool",

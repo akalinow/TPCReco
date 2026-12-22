@@ -235,6 +235,16 @@ double PedestalCalculator::GetPedestalCorrection(int coboId, int asadId, int age
 }
 ///////////////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////////////
+double PedestalCalculator::GetFpnShift(int coboId, int asadId, int agetId, int iCell) const{
+
+  if(iCell < minSignalCell || iCell > maxSignalCell) return 0.0;
+  const auto &pedestalCells = FPN_ave_pedestal.at(coboId).at(asadId).at(agetId);
+  double sum = 0.0; int n = 0;
+  for(int cellId = minPedestalCell; cellId <= maxPedestalCell; ++cellId) { sum += pedestalCells.at(cellId); n++; }
+  return FPN_ave_signal.at(coboId).at(asadId).at(agetId).at(iCell) - (n > 0 ? sum / n : 0.0);
+}
+///////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////
 /*
 void PedestalCalculator::CalculateEventPedestals(const GET::GDataFrame & dataFrame){
 

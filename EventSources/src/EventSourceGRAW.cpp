@@ -19,6 +19,7 @@ EventSourceGRAW::EventSourceGRAW(const std::string & geometryFileName):EventSour
   loadGeometry(geometryFileName);
   GRAW_EVENT_FRAGMENTS = myGeometryPtr->GetAsadNboards();
   myPedestalCalculator.SetGeometryAndInitialize(myGeometryPtr);
+  myCommonModePedestal.SetGeometry(myGeometryPtr);
   myQuietCellPedestal.SetGeometry(myGeometryPtr);
 }
 /////////////////////////////////////////////////////////
@@ -272,7 +273,7 @@ void EventSourceGRAW::collectEventFragments(unsigned int eventId){
     if(fillEventType==EventType::tpc) fillEventFromFrame(myDataFrame);
     else if(fillEventType==EventType::raw) fillEventRawFromFrame(myDataFrame);
   }
-  if(fillEventType==EventType::tpc) applyQuietCellPedestal();
+  if(fillEventType==EventType::tpc) applySecondPassPedestal();
   fillEventTPC();
 }
 /////////////////////////////////////////////////////////
@@ -428,6 +429,11 @@ void EventSourceGRAW::configurePedestal(const boost::property_tree::ptree &confi
   };
   
   removePedestal = config.get<bool>("remove");
+  commonModePedestal = config.get<bool>("commonMode", false);
+  myCommonModePedestal.SetThreshold(config.get<double>("commonModeThreshold", myCommonModePedestal.GetThreshold()));
+  myCommonModePedestal.SetMinDistance(config.get<int>("commonModeMinDistance", myCommonModePedestal.GetMinDistance()));
+  myCommonModePedestal.SetMinStrips(config.get<int>("commonModeMinStrips", myCommonModePedestal.GetMinStrips()));
+  myCommonModePedestal.SetKappa(config.get<double>("commonModeKappa", myCommonModePedestal.GetKappa()));
   quietCellPedestal = config.get<bool>("quietCells", false);
   myQuietCellPedestal.SetThreshold(config.get<double>("quietThreshold", myQuietCellPedestal.GetThreshold()));
   myQuietCellPedestal.SetMaskStrips(config.get<int>("quietMaskStrips", myQuietCellPedestal.GetMaskStrips()));
@@ -455,9 +461,14 @@ std::string EventSourceGRAW::getNextFilePath(){
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
-void EventSourceGRAW::applyQuietCellPedestal(){
+void EventSourceGRAW::applySecondPassPedestal(){
 
-  if(removePedestal && quietCellPedestal && myCurrentPEvent) myQuietCellPedestal.CorrectEvent(*myCurrentPEvent);
+  if(!removePedestal || !myCurrentPEvent) return;
+  if(commonModePedestal) {
+    myCommonModePedestal.CorrectEvent(*myCurrentPEvent, [this](int cobo, int asad, int aget, int cell) {
+      return myPedestalCalculator.GetFpnShift(cobo, asad, aget, cell); });
+  }
+  if(quietCellPedestal) myQuietCellPedestal.CorrectEvent(*myCurrentPEvent);
 }
 /////////////////////////////////////////////////////////
 /////////////////////////////////////////////////////////
