@@ -430,11 +430,13 @@ Configuration template:
   "haloSigmaT": {},
   "haloFractionL": {},
   "haloSigmaL": {},
-  "driftAttachment": {},
   "timeTailFraction": {},
   "timeTailTau": {},
   "subtractResponseDelay": {},
-  "gainMapFile": {}
+  "gainMapFile": {},
+  "adcPoissonSmear": {},
+  "adcSmearScale": {},
+  "eventGainSmear": {}
 }
 ```
 
@@ -475,11 +477,6 @@ diffusion: about 7-8 % of the charge with a total width of about 2.2 mm (transve
 noise). A halo sub-charge has the width sqrt(D^2 d + haloSigma^2) before the strip response. With the halo the hits
 are split into `driftSubCharges` sub-charges also when the drift diffusion is off; without it no extra random numbers
 are drawn (same events as before for a given seed).
-* `"driftAttachment"` - `float`, optional (default 0 = off), electron attachment along the drift in 1/cm: every
-  deposit is scaled by exp(-`driftAttachment` * d), with d the physical drift distance defined above (also when the
-  diffusion and the halo are off). No random numbers are drawn, so the events are the same as without it apart from
-  the charge. It changes the collected charge (energy from charge, dE/dx) and leaves the shape of the charge profiles
-  unchanged, except through the hit thresholds.
 * `"timeTailFraction"`, `"timeTailTau"` - `float`, optional (default 0 = off), slow tail of the strip time response:
   after all deposits of the event are added, every channel waveform q(t) becomes
   (1 - `timeTailFraction`) q(t) + `timeTailFraction` (q * e)(t), with e the causal exponential exp(-t/`timeTailTau`)
@@ -492,7 +489,7 @@ are drawn (same events as before for a given seed).
   sets of the same working point. Applied also to the per-track events of Track3DBuilder.
 * `"subtractResponseDelay"` - `bool`, optional (default false): the mean delay of the time kernel of the strip response
   file (7.75 time cells for 232 ns, 11.6 / 13.7 cells for 347 / 409 ns at 25 MHz) is subtracted from Z_DET of every
-  deposit where the charge is put (the drift distance for diffusion and attachment is unchanged). TriggerSimulator
+  deposit where the charge is put (the drift distance for diffusion is unchanged). TriggerSimulator
   places the first energy deposit at `TriggerArrival` of the window, while the signal appears later by the response
   delay; in the data the trigger fires on the signal. With this option the first signal is at `TriggerArrival`, as in
   the data (HIgS 2022 nearly horizontal tracks: first-arrival Z_DET of the MC 1.4-3.4 mm late without it). The slow
@@ -503,6 +500,18 @@ are drawn (same events as before for a given seed).
   the correction of the data reconstruction (`input.gainMapFile`, which is ignored for MC input). The map is normalised
   to <g> = 1 weighted by the deposited energy, so `MeVToChargeScale` keeps its meaning. HIgS 2022 (map v2, 10 mm bins):
   g = 0.91-0.97 at |X_DET| >= 130 mm, 1.00-1.045 in the middle, 0.986 in the central bin [-5, 5] mm.
+* `"adcPoissonSmear"` - `bool`, optional (default false): Poisson-like spread of the ADC values. After all charges of
+  the event (and the slow tail) are added, every cell value v > 0 is replaced by a Gaussian of mean v and sigma
+  sqrt(`adcSmearScale` * v) if v / `adcSmearScale` > 20, otherwise by `adcSmearScale` * Poisson(v / `adcSmearScale`).
+  Applied before the noise (`TPCNoiseGenerator`), not to the per-track events of Track3DBuilder.
+* `"adcSmearScale"` - `float`, optional (default 1): variance per ADC count of the spread above (1 = Poisson in ADC
+  counts). With 1 the relative spread of the event charge is about 1/sqrt(Q[ADC]), e.g. 0.1 % for 10^6 ADC.
+* `"eventGainSmear"` - `float`, optional (default 0 = off): relative sigma of an event-level gain fluctuation. One
+  factor per event, Gaussian with mean 1 (redrawn if <= 0), multiplies the charge of all deposits of the event (also the
+  per-track events of Track3DBuilder). HIgS 2022 (22 Dec 2026, data reconstructed as the MC): the charge ratio
+  R = Q/(G E_dep(ranges)) of the data is matched with 0.042 at 190 mbar and 0.037 at 250 mbar (sigma_R 4.3 / 3.8 %
+  against 1.8 / 2.4 % without); the spread is uncorrelated with the range energy, time, vertex position and
+  orientation. No random number is drawn when off.
 
 ## TPCNoiseGenerator
 
