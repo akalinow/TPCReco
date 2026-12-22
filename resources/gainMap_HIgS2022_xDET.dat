@@ -1,23 +1,41 @@
-# Relative gain of the readout plane vs X_DET, HIgS 2022 (all setups: Apr 130/190/250 mbar, Aug 130 mbar).
-# Measured from 2-prong 16O(g,a)12C tracks (TPCReco ntuples, first chunk of each run, ~38k events):
-#   Q_i = G_setup * sum_k E_ik g_k,  E_ik = SRIM energy deposit of track i in x bin k (Bragg curve).
-# Normalised to <g> = 1 weighted by deposited energy. Same shape in all four setups within errors.
-# Producer: WarsawTPC_Claude/code/gain_x_map.py (results/gain_x_correction.csv), 2026-11-19.
-# Use: --input.gainMapFile gainMap_HIgS2022_xDET.dat (data only). Hit charge is divided by g(x).
-# Columns: x_lo [mm]  x_hi [mm]  g  (g_err as comment)
-  -160.0   -140.0   0.9454   # +- 0.0019
-  -140.0   -120.0   0.9784   # +- 0.0017
-  -120.0   -100.0   0.9862   # +- 0.0016
-  -100.0    -80.0   1.0006   # +- 0.0015
-   -80.0    -60.0   1.0017   # +- 0.0015
-   -60.0    -40.0   1.0069   # +- 0.0016
-   -40.0    -20.0   1.0211   # +- 0.0015
-   -20.0      0.0   1.0085   # +- 0.0015
-     0.0     20.0   1.0243   # +- 0.0015
-    20.0     40.0   1.0348   # +- 0.0015
-    40.0     60.0   1.0109   # +- 0.0016
-    60.0     80.0   1.0149   # +- 0.0016
-    80.0    100.0   1.0002   # +- 0.0016
-   100.0    120.0   0.9774   # +- 0.0016
-   120.0    140.0   0.9475   # +- 0.0017
-   140.0    160.0   0.9519   # +- 0.0019
+# Relative gain of the readout plane vs X_DET, HIgS 2022, version 2 (replaces the 16 x 20 mm map of 2026-11-19).
+# 2-prong 16O(g,a)12C tracks, all setups; 33 bins of 10 mm over [-165, 165] mm, central bin [-5, 5] mm
+# (dead strip between the GEM HV sections at x = 0).
+# Model Q = G_setup * sum_k (E^alpha_body + f_B E^alpha_end + f_C E^C)_k g_k, f_B = 1.285, f_C = 0.564 (alpha end: T_res < 1.0 MeV).
+# Normalised to <g> = 1 weighted by deposited energy. Uncertainty: stat and angular systematic
+# (spread of g(x) in 5 bins of cos theta_BEAM, 3-bin RMS) and model systematic (f_B, f_C free vs 1).
+# Producer: WarsawTPC_Claude/code/gain_x_map_v2.py (results/gain_x_map_v2.csv), 2026-12-22.
+# Columns: x_lo [mm]  x_hi [mm]  g  (stat, syst as comment)
+   -165.0   -155.0   0.9115   # +- 0.0053 (stat) +- 0.0148 (syst)
+   -155.0   -145.0   0.9568   # +- 0.0047 (stat) +- 0.0287 (syst)
+   -145.0   -135.0   0.9630   # +- 0.0043 (stat) +- 0.0275 (syst)
+   -135.0   -125.0   0.9657   # +- 0.0040 (stat) +- 0.0257 (syst)
+   -125.0   -115.0   0.9830   # +- 0.0038 (stat) +- 0.0103 (syst)
+   -115.0   -105.0   0.9892   # +- 0.0038 (stat) +- 0.0116 (syst)
+   -105.0    -95.0   1.0026   # +- 0.0039 (stat) +- 0.0061 (syst)
+    -95.0    -85.0   0.9947   # +- 0.0038 (stat) +- 0.0099 (syst)
+    -85.0    -75.0   1.0070   # +- 0.0039 (stat) +- 0.0103 (syst)
+    -75.0    -65.0   1.0090   # +- 0.0038 (stat) +- 0.0111 (syst)
+    -65.0    -55.0   0.9993   # +- 0.0038 (stat) +- 0.0064 (syst)
+    -55.0    -45.0   1.0075   # +- 0.0039 (stat) +- 0.0101 (syst)
+    -45.0    -35.0   1.0188   # +- 0.0039 (stat) +- 0.0096 (syst)
+    -35.0    -25.0   1.0169   # +- 0.0039 (stat) +- 0.0105 (syst)
+    -25.0    -15.0   1.0100   # +- 0.0039 (stat) +- 0.0087 (syst)
+    -15.0     -5.0   1.0295   # +- 0.0039 (stat) +- 0.0110 (syst)
+     -5.0      5.0   0.9862   # +- 0.0039 (stat) +- 0.0095 (syst)
+      5.0     15.0   1.0450   # +- 0.0040 (stat) +- 0.0100 (syst)
+     15.0     25.0   1.0402   # +- 0.0040 (stat) +- 0.0065 (syst)
+     25.0     35.0   1.0311   # +- 0.0038 (stat) +- 0.0058 (syst)
+     35.0     45.0   1.0198   # +- 0.0039 (stat) +- 0.0042 (syst)
+     45.0     55.0   0.9967   # +- 0.0040 (stat) +- 0.0073 (syst)
+     55.0     65.0   1.0142   # +- 0.0039 (stat) +- 0.0049 (syst)
+     65.0     75.0   1.0200   # +- 0.0040 (stat) +- 0.0047 (syst)
+     75.0     85.0   1.0049   # +- 0.0039 (stat) +- 0.0080 (syst)
+     85.0     95.0   1.0011   # +- 0.0039 (stat) +- 0.0084 (syst)
+     95.0    105.0   0.9879   # +- 0.0038 (stat) +- 0.0077 (syst)
+    105.0    115.0   0.9794   # +- 0.0037 (stat) +- 0.0057 (syst)
+    115.0    125.0   0.9622   # +- 0.0038 (stat) +- 0.0121 (syst)
+    125.0    135.0   0.9460   # +- 0.0039 (stat) +- 0.0186 (syst)
+    135.0    145.0   0.9539   # +- 0.0042 (stat) +- 0.0225 (syst)
+    145.0    155.0   0.9512   # +- 0.0043 (stat) +- 0.0178 (syst)
+    155.0    165.0   0.9395   # +- 0.0062 (stat) +- 0.0174 (syst)

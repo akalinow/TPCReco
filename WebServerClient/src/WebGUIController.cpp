@@ -248,7 +248,8 @@ std::string WebGUIController::openDataSet(const std::string & jsonPath){
   };
   boost::property_tree::ptree aConfig = myStartConfig;
   aConfig.put("input.eventList", "");
-  for(const std::string key: {"eventList", "eventListDataPath", "geometryFile", "dataFile"}){
+  // gainMapFile: relative gain map g(X_DET) of the run's campaign (makeRunList.py); not in the data set: start-up value
+  for(const std::string key: {"eventList", "eventListDataPath", "geometryFile", "gainMapFile", "dataFile"}){
     auto value = aDataSet.get_optional<std::string>("input."+key);
     if(!value || value->empty()) continue;
     std::string path = *value;
@@ -258,7 +259,7 @@ std::string WebGUIController::openDataSet(const std::string & jsonPath){
       path.clear();
       while(std::getline(aStream, item, ',')) path += (path.empty() ? "" : ",") + relativeTo(item);
     }
-    else if(key=="geometryFile"){ // a resources file or a path relative to the data set
+    else if(key=="geometryFile" || key=="gainMapFile"){ // a resources file or a path relative to the data set
       path = ResourcePath::resolve(*value);
       if(!fs::exists(path)) path = relativeTo(*value);
     }

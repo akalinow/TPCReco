@@ -16,7 +16,8 @@ the run list of the batch scripts (tpc_utils.readRunList):
                        beam_energy_MeV, pressure_mbar, sampling_MHz, drift_V, ...,
                        data_dir, n_chunks_found)
   input              - dataFile (GRAW files of the first chunk, one per AsAd;
-                       empty without data on disk), geometryFile
+                       empty without data on disk), geometryFile, gainMapFile (relative gain map g(X_DET)
+                       of the setup, see GAIN_MAP_FILES; a resources file, omitted if the setup has none)
   conditions         - pressure, samplingRate (and temperature, if logged)
   beamParameters     - energy, momentumBalanceX/Y/Z (expected sum of the momenta of the reaction
                        products [MeV/c] for the three-prong fit; 0, to be set per run if needed)
@@ -76,6 +77,17 @@ GEOMETRY_FILES = {
     (110, 1470, 25.0): "geometry_ELITPC_110mbar_1470Vdrift_25MHz.dat",  # HIgS 2026 online snapshot
 }
 
+# (campaign, pressure [mbar]) -> relative gain map g(X_DET) in resources/ (input.gainMapFile of the data runs; run
+# metadata gain_map_file). One map per setup, as the rows of gainTable_HIgS2022.dat: the maps of different setups differ
+# (2-fold cross-validation, WarsawTPC_Claude/code/gain_x_map_setups.py, Dec 2026). 250 mbar uses the 190 mbar map (the
+# 250 mbar events of the full reprocessing are not usable for an own map). Setups without a map: no correction.
+GAIN_MAP_FILES = {
+    ("HIgS_April_2022", 130): "gainMap_HIgS2022_Apr130_xDET.dat",
+    ("HIgS_April_2022", 190): "gainMap_HIgS2022_Apr190_xDET.dat",
+    ("HIgS_April_2022", 250): "gainMap_HIgS2022_Apr250_xDET.dat",
+    ("HIgS_August_2022", 130): "gainMap_HIgS2022_Aug130_xDET.dat",
+}
+
 # defaults per campaign: logbook (2022: directory with both spreadsheets), data directories
 # (globs; local disk first, NFS copy second), output directory
 CAMPAIGNS = {
@@ -102,7 +114,7 @@ MC_DEFAULTS = dict(
 
 COLUMNS = ["run_id", "campaign", "run_type", "quality", "beam_energy_MeV",
            "pressure_mbar", "sampling_MHz", "drift_V", "drift_preset",
-           "trigger_delay_10ns", "geometry_file", "n_chunks_logbook",
+           "trigger_delay_10ns", "geometry_file", "gain_map_file", "n_chunks_logbook",
            "n_chunks_found", "data_dir", "comment",
            "temperature_C", "n_streams"]  # n_streams: GRAW files per chunk found (4: one per AsAd, 1: one for all)
 ################################################################
@@ -284,6 +296,8 @@ def toDataSet(run):
         "conditions": {},
         "beamParameters": {},
     }
+    if run.get("gain_map_file"):
+        dataSet["input"]["gainMapFile"] = run["gain_map_file"]
     if run["pressure_mbar"]:
         dataSet["conditions"]["pressure"] = run["pressure_mbar"]
     if run["sampling_MHz"]:
@@ -416,6 +430,7 @@ def main():
         # working point: pressure to 10 mbar (logged e.g. 109.5 or 110.9 at 110 mbar), drift voltage, sampling rate
         key = (int(round((run["pressure_mbar"] or 0)/10.0))*10, int(run["drift_V"] or 0), run["sampling_MHz"])
         run["geometry_file"] = GEOMETRY_FILES.get(key, "")
+        run["gain_map_file"] = GAIN_MAP_FILES.get((run["campaign"], key[0]), "")
         if not run["geometry_file"]:
             problems.append(run["run_id"] + ": no geometry file for (p, Udrift, f) = " + str(key))
         if args.mc:

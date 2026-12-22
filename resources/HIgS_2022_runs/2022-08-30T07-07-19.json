@@ -13,6 +13,7 @@
     "drift_preset": "3",
     "trigger_delay_10ns": "1848",
     "geometry_file": "geometry_ELITPC_130mbar_1372Vdrift_25MHz.dat",
+    "gain_map_file": "gainMap_HIgS2022_Aug130_xDET.dat",
     "n_chunks_logbook": 3,
     "n_chunks_found": 3,
     "data_dir": "/scratch_hdd/akalinow/ELITPC/data/HIgS_2022/20220830_extTrg_CO2_130mbar",
@@ -23,7 +24,8 @@
   },
   "input": {
     "dataFile": "/scratch_hdd/akalinow/ELITPC/data/HIgS_2022/20220830_extTrg_CO2_130mbar/CoBo0_AsAd0_2022-08-30T07:07:19.649_0000.graw,/scratch_hdd/akalinow/ELITPC/data/HIgS_2022/20220830_extTrg_CO2_130mbar/CoBo0_AsAd1_2022-08-30T07:07:19.651_0000.graw,/scratch_hdd/akalinow/ELITPC/data/HIgS_2022/20220830_extTrg_CO2_130mbar/CoBo0_AsAd2_2022-08-30T07:07:19.653_0000.graw,/scratch_hdd/akalinow/ELITPC/data/HIgS_2022/20220830_extTrg_CO2_130mbar/CoBo0_AsAd3_2022-08-30T07:07:19.655_0000.graw",
-    "geometryFile": "geometry_ELITPC_130mbar_1372Vdrift_25MHz.dat"
+    "geometryFile": "geometry_ELITPC_130mbar_1372Vdrift_25MHz.dat",
+    "gainMapFile": "gainMap_HIgS2022_Aug130_xDET.dat"
   },
   "conditions": {
     "pressure": 130.0,

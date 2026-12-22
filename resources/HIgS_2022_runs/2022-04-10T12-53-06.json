@@ -13,6 +13,7 @@
     "drift_preset": "1",
     "trigger_delay_10ns": "1848",
     "geometry_file": "geometry_ELITPC_190mbar_3332Vdrift_25MHz.dat",
+    "gain_map_file": "gainMap_HIgS2022_Apr190_xDET.dat",
     "n_chunks_logbook": "",
     "n_chunks_found": 0,
     "data_dir": "",
@@ -23,7 +24,8 @@
   },
   "input": {
     "dataFile": "",
-    "geometryFile": "geometry_ELITPC_190mbar_3332Vdrift_25MHz.dat"
+    "geometryFile": "geometry_ELITPC_190mbar_3332Vdrift_25MHz.dat",
+    "gainMapFile": "gainMap_HIgS2022_Apr190_xDET.dat"
   },
   "conditions": {
     "pressure": 190.0,

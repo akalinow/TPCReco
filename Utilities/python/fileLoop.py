@@ -7,7 +7,8 @@ from tpc_utils import *
 ################################################################
 ################################################################
 def analyzeSingleBatch(runId, fileCSV, geometryFile, command,
-                       pressure=None, samplingRate=None, beamEnergy=None):
+                       pressure=None, samplingRate=None, beamEnergy=None, gainMapFile=None):
+    """gainMapFile: relative gain map g(X_DET) (input.gainMapFile; run metadata gain_map_file); None or "": no correction."""
 
     outputName = runId + ".out"
 
@@ -27,6 +28,8 @@ def analyzeSingleBatch(runId, fileCSV, geometryFile, command,
     arguments = ""
     arguments += " --input.geometryFile " + geometryFile 
     arguments += " --input.dataFile " + fileCSV 
+    if gainMapFile:
+        arguments += " --input.gainMapFile " + gainMapFile
     arguments += " --conditions.pressure " + str(pressure)
     arguments += " --conditions.samplingRate "+ str(samplingRate)
     arguments += " --beamParameters.energy " + str(beamEnergy)
@@ -114,7 +117,8 @@ def runListLoop(runList, procName, finalizeFunc, procCount=3,
         analyzeSingleBatch(jobId, fileCSV, run["geometry_file"], command,
                            pressure=run["pressure_mbar"],
                            samplingRate=run["sampling_MHz"],
-                           beamEnergy=run["beam_energy_MeV"])
+                           beamEnergy=run["beam_energy_MeV"],
+                           gainMapFile=run.get("gain_map_file"))
 
     waintUnitilProcCount(procName, 1)
     finalizeFunc()

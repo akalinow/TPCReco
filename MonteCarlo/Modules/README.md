@@ -501,8 +501,8 @@ are drawn (same events as before for a given seed).
   X_DET, file format of `DataFormats/include/TPCReco/GainMap.h` (e.g. `gainMap_HIgS2022_xDET.dat`; resolved like other
   resource paths). The charge of every deposit is multiplied by g(X_DET) at the deposit position, i.e. the inverse of
   the correction of the data reconstruction (`input.gainMapFile`, which is ignored for MC input). The map is normalised
-  to <g> = 1 weighted by the deposited energy, so `MeVToChargeScale` keeps its meaning. HIgS 2022: g = 0.945 at
-  X_DET = -150 mm, 1.00-1.03 in the middle.
+  to <g> = 1 weighted by the deposited energy, so `MeVToChargeScale` keeps its meaning. HIgS 2022 (map v2, 10 mm bins):
+  g = 0.91-0.97 at |X_DET| >= 130 mm, 1.00-1.045 in the middle, 0.986 in the central bin [-5, 5] mm.
 
 ## TPCNoiseGenerator
 

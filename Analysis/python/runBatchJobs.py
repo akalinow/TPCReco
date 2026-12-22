@@ -307,7 +307,8 @@ for run, jobId, fileCSV in runChunks(runList, maxChunksPerRun, maxChunks):
     analyzeSingleBatch(jobId, fileCSV, run["geometry_file"], "../../bin/tpcReco",
                        pressure=run["pressure_mbar"],
                        samplingRate=run["sampling_MHz"],
-                       beamEnergy=run["beam_energy_MeV"])
+                       beamEnergy=run["beam_energy_MeV"],
+                       gainMapFile=run.get("gain_map_file"))   # per-campaign gain map from the run list
 
 # longest jobs (highest pressure) first
 for dataSet in sorted(mcDataSets, key=lambda d: -float(d["run"]["pressure_mbar"])):

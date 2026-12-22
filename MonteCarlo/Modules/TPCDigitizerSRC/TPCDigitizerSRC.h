@@ -71,8 +71,8 @@ private:
     // optional relative gain map of the readout plane vs X_DET (default off; file format of GainMap.h, e.g.
     // gainMap_HIgS2022_xDET.dat): the charge of every deposit is multiplied by g(X_DET) at the deposit position, the
     // inverse of the correction applied in the data reconstruction (input.gainMapFile). The map has <g> = 1 weighted
-    // by the deposited energy, so MeVToChargeScale keeps its meaning. HIgS 2022: 0.945 at X_DET = -150 mm, 1.00-1.03
-    // in the middle (21 Dec 2026).
+    // by the deposited energy, so MeVToChargeScale keeps its meaning. HIgS 2022 (map v2, 10 mm bins, 22 Dec 2026):
+    // 0.91-0.97 at |X_DET| >= 130 mm, 1.00-1.045 in the middle, 0.986 in the central bin [-5, 5] mm.
     std::unique_ptr<GainMap> gainMap;
     double responseDelayMM{0}; // [mm] mean delay of the time kernel
 
