@@ -1,11 +1,11 @@
 # Charge gain per setup, HIgS 2022 (TPCReco: reconstruction.gainTableFile).
 # Produced by WarsawTPC_Claude/code/4_length_charge.ipynb (section 'Gain table for TPCReco') from the
-# 16O sample with dEdxFitLoss < 0.1, charge corrected with the per-setup maps gainMap_HIgS2022_<setup>_xDET.dat
+# 16O sample (18 Nov ntuples, fiducial cuts 1-5 of fiducial.py, dEdxFitLoss < 0.1 on the pre-bdf7b181 scale), charge corrected with the per-setup maps gainMap_HIgS2022_<setup>_xDET.dat
 # (Apr130, Apr190, Apr250, Aug130; input.gainMapFile of the run data sets; use the table with these maps).
 # G_cal: ADC per MeV of calibrated total kinetic energy (track charge -> MeV).
 # G_raw: ADC per MeV of SRIM energy from the reconstructed alpha and carbon lengths (R = Q/(G_raw E_dep)).
 # Columns: run_first run_last pressure_mbar G_cal G_raw   (run ID = YYYYMMDDhhmmss; pressure match within 5 mbar)
-20220401000000 20220430235959  130.0   281337.3   294305.3   # Apr 130 mbar, N = 208, sigma_R = 0.042
-20220401000000 20220430235959  190.0   205828.1   223633.8   # Apr 190 mbar, N = 29555, sigma_R = 0.040
-20220401000000 20220430235959  250.0    60241.9    64662.7   # Apr 250 mbar, N = 854, sigma_R = 0.043
-20220801000000 20220930235959  130.0   450534.7   472787.1   # Aug 130 mbar, N = 2258, sigma_R = 0.056
+20220401000000 20220430235959  130.0   281947.3   294903.7   # Apr 130 mbar, N = 201, sigma_R = 0.043
+20220401000000 20220430235959  190.0   206076.1   223930.4   # Apr 190 mbar, N = 29045, sigma_R = 0.041
+20220401000000 20220430235959  250.0    59932.0    64434.3   # Apr 250 mbar, N = 1041, sigma_R = 0.043
+20220801000000 20220930235959  130.0   454116.2   475008.0   # Aug 130 mbar, N = 2118, sigma_R = 0.054
