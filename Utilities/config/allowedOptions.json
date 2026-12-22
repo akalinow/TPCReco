@@ -676,6 +676,12 @@
         "defaultValue" : 0.01,
         "description" : "Bins of the deconvolved image below this fraction of its maximum are set to 0.\nType: double"
     },
+    "protonMaxChargeRatio":{
+        "group":"reconstruction",
+        "type" : "double",
+        "defaultValue" : 0.4,
+        "description" : "An alpha + carbon fit with 0 < R < this value, R = Q/(G_raw E_dep), is tagged as 16O(gamma,p)15N: segment PIDs PROTON + NITROGEN_15 (tpcReco eventType 12). A proton of alpha-like range has R ~ 0.27. Needs a gain table entry for the run; 0: off.\nType: double"
+    },
     "dEdxOrientationVertexWindow":{
         "group":"reconstruction",
         "type" : "double",

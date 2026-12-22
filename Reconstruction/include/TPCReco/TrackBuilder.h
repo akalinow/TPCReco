@@ -258,6 +258,7 @@ private:
   IonRangeCalculator myRangeCalculator;
   bool dEdxOrientationByR{false};                 ///< refit the other alpha-C orientation, keep the better R (off: on 150 events it raised the bad fits from 13% to 31%)
   double dEdxOrientationVertexWindow{6.0};        ///< [mm] vertex window of that refit
+  double protonMaxChargeRatio{0.4};               ///< alpha + C with 0 < R below this: tagged as proton + 15N; 0: off
   bool threeProngFitEnabled{false};               ///< reconstruction.threeProngFit
   ThreeProngBuilder myThreeProngBuilder;          ///< three-prong fit after the two-prong fit
   

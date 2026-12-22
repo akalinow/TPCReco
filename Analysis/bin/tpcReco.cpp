@@ -274,6 +274,7 @@ int tpcReco(boost::property_tree::ptree & aConfig) {
     double verticalTrackLostPart = 6.0/std::abs(vertical.Dot(tangent));
 
     // sum of the segment PIDs: ALPHA+CARBON_12 = 3, ALPHA+CARBON_14 = 4, ALPHA = 1,
+    // PROTON+NITROGEN_15 = 12 ((gamma,p) tagged by R, alpha/carbon ranges and energies 0),
     // UNKNOWN = 0 (track without event hypothesis fit), DOT
     int eventType = firstSegment.getPID() + (hasCarbon ? aTrack3D.getSegments().back().getPID() : 0);
     double alphaRange = firstSegment.getPID()==pid_type::ALPHA ? firstSegment.getLength() : 0.0;

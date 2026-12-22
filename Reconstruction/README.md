@@ -62,6 +62,7 @@ GRAW samples ──► 1 geometry, run conditions
 | 9 | Gain map | `GainMap`, `TrackSegment3D::getGainCorrection` | `input.gainMapFile` (default empty = off) | `resources/gainMap_HIgS2022_xDET.dat` |
 | 10 | dE/dx fit | `TrackBuilder::fitEventHypothesis`, `dEdxFitter` | `reconstruction.dEdxFitAttempts`, `reconstruction.dEdxFitMaxLossRatio`, `reconstruction.dEdxPhysicsConstraint`, `reconstruction.dEdxCarbonRangeMargin` | `resources/dEdx_corr_alpha_10MeV_CO2_250mbar.dat`, `resources/dEdx_corr_12C_5MeV_CO2_250mbar.dat` |
 | 11 | Orientation by R | `TrackBuilder::fitEventHypothesis`, `dEdxFitter::setOrientation` | `reconstruction.dEdxOrientationByR` (default off), `reconstruction.dEdxOrientationVertexWindow` | gain table |
+| 11a | Proton tag | `TrackBuilder::fitEventHypothesis` | `reconstruction.protonMaxChargeRatio` (default 0.4, 0 = off) | gain table |
 | 11b | Three-prong fit | `ThreeProngBuilder` | `reconstruction.threeProngFit` (default off), `reconstruction.threeProngWidthGrowthFactor`, `reconstruction.threeProngMaxLossRatio`, `reconstruction.threeProngMinProngAngle`, `reconstruction.threeProngMinProngSeparation` | – |
 | 12 | Charge → MeV | `GainTable`, `Track3D::getChargeEnergy` | `reconstruction.gainTableFile` (default `gainTable_HIgS2022.dat`) | `resources/gainTable_HIgS2022.dat` |
 
@@ -245,6 +246,28 @@ Both fits are written to the log ("dE/dx orientation by R").
 **Off by default.** On 150 events at 11.5 MeV it raised the bad fits from 12.8 % to 30.8 %. The
 refit adjusts its ranges until E_dep matches the charge, so R does not separate the orientations.
 R is still computed when a gain-table entry exists (`chargeRatio` leaf).
+
+### 11a. ¹⁶O(γ,p)¹⁵N proton tag
+
+Above E_γ = 12.13 MeV, ¹⁶O(γ,p)¹⁵N gives a proton whose track is as long as an α track, but it
+carries only about 0.27 of the α charge. The dE/dx fit takes it as α + ¹²C, with R ≈ 0.27 instead of ≈ 1.
+
+A fitted α + C track with 0 < R < `reconstruction.protonMaxChargeRatio` (default 0.4) is tagged:
+- the segment PIDs become `PROTON` + `NITROGEN_15`, so `eventType` = 12 in the `tpcReco` ntuple;
+- the vertex, the ends and the ranges stay those of the α + C fit;
+- the leaves `alphaRange`, `alphaEnergy`, `carbonRange` and `carbonEnergy` are 0;
+- the three-prong fit is not tried;
+- the log line "Fitted event hypothesis" ends with "tagged as proton + 15N".
+
+The tag needs a gain-table entry for the run, because without one R is not computed. Set the option to 0 to turn the tag off.
+
+The default threshold of 0.4 comes from the 4f10e5d8 production. There the R distribution of α + C events has a proton peak at 0.25–0.30 and an α peak at 0.95–1.0. Between them, at R = 0.35–0.45, the distribution is nearly empty. At 13.5 MeV about 80 % of all α + C events are below 0.6, almost all of them protons of about 70 mm.
+
+The tag means "not an α by its charge", not "certainly a proton". At 11.9 MeV, below the (γ,p) threshold, it also catches:
+- about 3 % of the events, with R ≈ 0.27, that are tracks of about 220 mm crossing the chamber;
+- about 4 % of the events, with R < 0.15, that are tracks of about 10 mm with almost no charge.
+
+Use the track length to separate these from (γ,p) protons.
 
 ### 11b. Three-prong fit (optional, default off)
 

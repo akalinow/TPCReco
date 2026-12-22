@@ -74,6 +74,7 @@ TrackBuilder::TrackBuilder(boost::property_tree::ptree& myConfig) {
   // charge gain per setup: track charge -> MeV, and R = Q/(G_raw E_dep) in the dE/dx fit
   dEdxOrientationByR = myConfig.get<bool>("reconstruction.dEdxOrientationByR", false);
   dEdxOrientationVertexWindow = myConfig.get<double>("reconstruction.dEdxOrientationVertexWindow", 6.0);
+  protonMaxChargeRatio = myConfig.get<double>("reconstruction.protonMaxChargeRatio", 0.4);
   myRecHitBuilder.setCleanClusterParameters(myConfig.get<double>("reconstruction.cleanClusterWindowTimeMM", -1.0),
                                             myConfig.get<double>("reconstruction.cleanClusterWindowStripMM", -1.0),
                                             myConfig.get<double>("reconstruction.cleanClusterThreshold", 0.2),
@@ -303,7 +304,8 @@ void TrackBuilder::reconstruct(){
   }
 
   // three prongs: a segment of the two-prong track whose width grows after the vertex is split
-  if(threeProngFitEnabled && aTrackCandidate.getSegments().size()==2){
+  if(threeProngFitEnabled && aTrackCandidate.getSegments().size()==2 &&
+     aTrackCandidate.getSegments().front().getPID()==pid_type::ALPHA){
     const ThreeProngBuilder::Result aThreeProng = myThreeProngBuilder.build(aTrackCandidate);
     std::cout<<KBLU<<"Three-prong fit: "<<RST<<aThreeProng.message<<std::endl;
     if(aThreeProng.valid){
@@ -1157,6 +1159,10 @@ Track3D TrackBuilder::fitEventHypothesis(const Track3D & aTrackCandidate){
   }
 
   const pid_type eventType = best.eventType;
+  // 16O(gamma,p)15N above E_gamma = 12.13 MeV: a proton track of alpha-like length carries about
+  // 0.27 of the charge of an alpha, R ~ 0.27 instead of ~1. Tagged as proton + 15N; the ranges stay
+  // those of the alpha + carbon fit.
+  const bool isProton = eventType==C12_ALPHA && chargeRatio>0 && chargeRatio<protonMaxChargeRatio;
   const double vertexOffset = best.vertexOffset;
   const double alphaRange = best.alphaRange;
   const double carbonRange = best.carbonRange;
@@ -1183,7 +1189,7 @@ Track3D TrackBuilder::fitEventHypothesis(const Track3D & aTrackCandidate){
   alphaSegment.setStartEnd(vertexPos, alphaEnd);
   alphaSegment.setRecHits(myRawHits);
   alphaSegment.setDiffusion(best.diffusion);
-  alphaSegment.setPID(pid_type::ALPHA);
+  alphaSegment.setPID(isProton ? pid_type::PROTON : pid_type::ALPHA);
   aSplitTrackCandidate.addSegment(alphaSegment);
 
   std::cout<<KGRN<<"Fitted event hypothesis: "
@@ -1193,6 +1199,7 @@ Track3D TrackBuilder::fitEventHypothesis(const Track3D & aTrackCandidate){
            <<" mm, alpha range: "<<alphaRange
            <<" mm, carbon range: "<<carbonRange
            <<", fit loss: "<<best.loss;
+  if(isProton) std::cout<<", R = "<<chargeRatio<<" < "<<protonMaxChargeRatio<<": tagged as proton + 15N";
   if(eventType==C12_ALPHA){
     std::cout<<", kinematics: "<<(best.kinematics==dEdxFitter::Kinematics::O16 ? "O16" :
                                   best.kinematics==dEdxFitter::Kinematics::O18 ? "O18" : "free");
@@ -1205,7 +1212,8 @@ Track3D TrackBuilder::fitEventHypothesis(const Track3D & aTrackCandidate){
     carbonSegment.setStartEnd(vertexPos, carbonEnd);
     carbonSegment.setRecHits(myRawHits);
     carbonSegment.setDiffusion(best.diffusion);
-    carbonSegment.setPID(best.recoilPID); // CARBON_12 or CARBON_14 (O18 kinematics)
+    // CARBON_12 or CARBON_14 (O18 kinematics); NITROGEN_15 for a proton
+    carbonSegment.setPID(isProton ? pid_type::NITROGEN_15 : best.recoilPID);
     aSplitTrackCandidate.addSegment(carbonSegment);
   }
   return aSplitTrackCandidate;
