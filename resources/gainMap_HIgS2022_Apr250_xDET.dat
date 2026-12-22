@@ -1,42 +1,45 @@
-# Relative gain of the readout plane vs X_DET, HIgS_April_2022, 250 mbar: the Apr 190 mbar map (per-setup map, v2 model).
-# The 250 mbar events of HIgS_2022_nofilter_4f10e5d8 are not usable for an own map (36 % charge outliers in the 16O
-# window, sigma_R 13 %; the 18 Nov 2026 reconstruction had 4.3 %). Apr 190 and Apr 250 maps agree within the
-# systematic (chi2 3.9/32 stat+syst, RMS difference 0.0068); the difference is added to the systematic below.
-# Values: gainMap_HIgS2022_Apr190_xDET.dat. Replace when the 250 mbar reconstruction is understood.
-# Normalised to <g> = 1 weighted by deposited energy (of the 190 mbar events).
+# Relative gain of the readout plane vs X_DET, HIgS_April_2022, 250 mbar (per-setup map, v2 model).
+# One map per setup (campaign x pressure, as the rows of gainTable_HIgS2022.dat): the maps of different
+# setups differ (2-fold cross-validation, WarsawTPC_Claude/code/gain_x_map_full.py, gain_x_map_setups.py).
+# 2-prong 16O(g,a)12C tracks in the 16O window (|E_CM,cal - E_CM(E_gamma)| < 0.5 MeV) of HIgS_2022_nofilter_4f10e5d8
+# (TPCReco 4f10e5d8, MC template configs, all chunks, no gain map), 61413 events.
+# 33 bins of 10 mm over [-165, 165] mm, central bin [-5, 5] mm (dead strip between the GEM HV sections).
+# Model Q = G * sum_k (E^alpha_body + f_B E^alpha_end + f_C E^C)_k g_k, f_B = 0.756, f_C = 0.076 (nuisance; alpha end: T_res < 1.0 MeV).
+# Normalised to <g> = 1 weighted by deposited energy. Uncertainty: stat and systematic (angular: spread of
+# g(x) in 5 bins of cos theta_BEAM, 3-bin RMS; model: f_B, f_C free vs 1).
 # Selected per run by input.gainMapFile in the run data sets (makeRunList.py).
-# Producer: WarsawTPC_Claude/code/gain_x_map_setups.py (results/gain_x_map_setup_Apr190.csv, gain_x_map_setup_Apr250_used.csv), 2026-12-22.
+# Producer: WarsawTPC_Claude/code/gain_x_map_setups.py (results/gain_x_map_setup_Apr250.csv), 2026-12-22.
 # Columns: x_lo [mm]  x_hi [mm]  g  (stat, syst as comment)
-   -165.0   -155.0   0.9279   # +- 0.0033 (stat) +- 0.0535 (syst)
-   -155.0   -145.0   0.9576   # +- 0.0022 (stat) +- 0.0453 (syst)
-   -145.0   -135.0   0.9642   # +- 0.0022 (stat) +- 0.0545 (syst)
-   -135.0   -125.0   0.9723   # +- 0.0021 (stat) +- 0.0358 (syst)
-   -125.0   -115.0   0.9715   # +- 0.0021 (stat) +- 0.0300 (syst)
-   -115.0   -105.0   0.9809   # +- 0.0021 (stat) +- 0.0127 (syst)
-   -105.0    -95.0   0.9906   # +- 0.0021 (stat) +- 0.0056 (syst)
-    -95.0    -85.0   1.0027   # +- 0.0021 (stat) +- 0.0084 (syst)
-    -85.0    -75.0   1.0062   # +- 0.0021 (stat) +- 0.0110 (syst)
-    -75.0    -65.0   1.0040   # +- 0.0021 (stat) +- 0.0119 (syst)
-    -65.0    -55.0   1.0090   # +- 0.0021 (stat) +- 0.0085 (syst)
-    -55.0    -45.0   1.0099   # +- 0.0021 (stat) +- 0.0062 (syst)
-    -45.0    -35.0   1.0177   # +- 0.0022 (stat) +- 0.0048 (syst)
-    -35.0    -25.0   1.0145   # +- 0.0021 (stat) +- 0.0043 (syst)
-    -25.0    -15.0   1.0214   # +- 0.0022 (stat) +- 0.0075 (syst)
-    -15.0     -5.0   1.0276   # +- 0.0022 (stat) +- 0.0156 (syst)
-     -5.0      5.0   0.9955   # +- 0.0021 (stat) +- 0.0258 (syst)
-      5.0     15.0   1.0371   # +- 0.0022 (stat) +- 0.0242 (syst)
-     15.0     25.0   1.0420   # +- 0.0023 (stat) +- 0.0218 (syst)
-     25.0     35.0   1.0295   # +- 0.0022 (stat) +- 0.0120 (syst)
-     35.0     45.0   1.0181   # +- 0.0022 (stat) +- 0.0047 (syst)
-     45.0     55.0   1.0107   # +- 0.0021 (stat) +- 0.0071 (syst)
-     55.0     65.0   1.0155   # +- 0.0021 (stat) +- 0.0097 (syst)
-     65.0     75.0   1.0203   # +- 0.0021 (stat) +- 0.0103 (syst)
-     75.0     85.0   1.0044   # +- 0.0021 (stat) +- 0.0111 (syst)
-     85.0     95.0   0.9995   # +- 0.0021 (stat) +- 0.0112 (syst)
-     95.0    105.0   0.9786   # +- 0.0021 (stat) +- 0.0112 (syst)
-    105.0    115.0   0.9699   # +- 0.0021 (stat) +- 0.0146 (syst)
-    115.0    125.0   0.9638   # +- 0.0021 (stat) +- 0.0259 (syst)
-    125.0    135.0   0.9587   # +- 0.0021 (stat) +- 0.0244 (syst)
-    135.0    145.0   0.9675   # +- 0.0022 (stat) +- 0.0502 (syst)
-    145.0    155.0   0.9629   # +- 0.0022 (stat) +- 0.0666 (syst)
-    155.0    165.0   0.9319   # +- 0.0035 (stat) +- 0.0819 (syst)
+   -165.0   -155.0   0.9437   # +- 0.0024 (stat) +- 0.0996 (syst)
+   -155.0   -145.0   0.9616   # +- 0.0018 (stat) +- 0.0829 (syst)
+   -145.0   -135.0   0.9645   # +- 0.0017 (stat) +- 0.0769 (syst)
+   -135.0   -125.0   0.9773   # +- 0.0016 (stat) +- 0.0625 (syst)
+   -125.0   -115.0   0.9775   # +- 0.0016 (stat) +- 0.0606 (syst)
+   -115.0   -105.0   0.9765   # +- 0.0016 (stat) +- 0.0081 (syst)
+   -105.0    -95.0   0.9911   # +- 0.0016 (stat) +- 0.0055 (syst)
+    -95.0    -85.0   1.0015   # +- 0.0017 (stat) +- 0.0013 (syst)
+    -85.0    -75.0   1.0022   # +- 0.0016 (stat) +- 0.0092 (syst)
+    -75.0    -65.0   1.0101   # +- 0.0017 (stat) +- 0.0095 (syst)
+    -65.0    -55.0   1.0085   # +- 0.0017 (stat) +- 0.0091 (syst)
+    -55.0    -45.0   1.0096   # +- 0.0017 (stat) +- 0.0024 (syst)
+    -45.0    -35.0   1.0185   # +- 0.0017 (stat) +- 0.0024 (syst)
+    -35.0    -25.0   1.0188   # +- 0.0017 (stat) +- 0.0061 (syst)
+    -25.0    -15.0   1.0230   # +- 0.0017 (stat) +- 0.0067 (syst)
+    -15.0     -5.0   1.0310   # +- 0.0017 (stat) +- 0.0073 (syst)
+     -5.0      5.0   0.9900   # +- 0.0017 (stat) +- 0.0095 (syst)
+      5.0     15.0   1.0443   # +- 0.0017 (stat) +- 0.0063 (syst)
+     15.0     25.0   1.0469   # +- 0.0017 (stat) +- 0.0083 (syst)
+     25.0     35.0   1.0386   # +- 0.0017 (stat) +- 0.0115 (syst)
+     35.0     45.0   1.0162   # +- 0.0017 (stat) +- 0.0175 (syst)
+     45.0     55.0   1.0158   # +- 0.0017 (stat) +- 0.0175 (syst)
+     55.0     65.0   1.0158   # +- 0.0017 (stat) +- 0.0141 (syst)
+     65.0     75.0   1.0248   # +- 0.0017 (stat) +- 0.0075 (syst)
+     75.0     85.0   1.0078   # +- 0.0016 (stat) +- 0.0102 (syst)
+     85.0     95.0   0.9967   # +- 0.0017 (stat) +- 0.0139 (syst)
+     95.0    105.0   0.9812   # +- 0.0016 (stat) +- 0.0170 (syst)
+    105.0    115.0   0.9657   # +- 0.0016 (stat) +- 0.0180 (syst)
+    115.0    125.0   0.9473   # +- 0.0015 (stat) +- 0.0408 (syst)
+    125.0    135.0   0.9434   # +- 0.0016 (stat) +- 0.0386 (syst)
+    135.0    145.0   0.9511   # +- 0.0017 (stat) +- 0.0701 (syst)
+    145.0    155.0   0.9576   # +- 0.0018 (stat) +- 0.0583 (syst)
+    155.0    165.0   0.9326   # +- 0.0026 (stat) +- 0.0715 (syst)

@@ -181,12 +181,12 @@ are where the charge profile drops below 5 % of its maximum (`Track3D::shrinkToH
 The relative gain of the readout plane depends on X_DET: +2–4 % around x ≈ 0–30 mm, −4 to −9 % at
 |x| ≳ 130 mm, and a 5 % dip in the central bin [−5, 5] mm (dead strip between the GEM HV sections).
 HIgS 2022 maps (Dec 2026): 33 bins of 10 mm over [−165, 165] mm, stat. and syst. uncertainty per bin
-in the files (syst. ≈ 1–1.4 % in the middle, up to 3–8 % at the edges).
+in the files (syst. ≈ 1–1.4 % in the middle, up to 4–10 % at the edges).
 The previous 16 × 20 mm map is kept as `gainMap_HIgS2022_xDET_v1.dat`.
 **Per setup:** the maps of different setups (campaign × pressure) differ (cross-validated test in
 `WarsawTPC_Claude/code/gain_x_map_setups.py`), so the run data sets name the map of their setup, one per row
-of the gain table: `gainMap_HIgS2022_Apr130_xDET.dat`, `..._Apr190_xDET.dat`, `..._Apr250_xDET.dat` (= the
-190 mbar map with an extra systematic) and `..._Aug130_xDET.dat` (`input.gainMapFile` and run metadata
+of the gain table: `gainMap_HIgS2022_Apr130_xDET.dat`, `..._Apr190_xDET.dat`, `..._Apr250_xDET.dat` and
+`..._Aug130_xDET.dat` (`input.gainMapFile` and run metadata
 `gain_map_file`, written by `Analysis/python/makeRunList.py`, table `GAIN_MAP_FILES` keyed by campaign and
 pressure). `runBatchJobs.py` passes it to `tpcReco`; `tpcWebGUI` uses it when a data set is opened. The common
 map `gainMap_HIgS2022_xDET.dat` is kept for comparison.

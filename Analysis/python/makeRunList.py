@@ -79,8 +79,7 @@ GEOMETRY_FILES = {
 
 # (campaign, pressure [mbar]) -> relative gain map g(X_DET) in resources/ (input.gainMapFile of the data runs; run
 # metadata gain_map_file). One map per setup, as the rows of gainTable_HIgS2022.dat: the maps of different setups differ
-# (2-fold cross-validation, WarsawTPC_Claude/code/gain_x_map_setups.py, Dec 2026). 250 mbar uses the 190 mbar map (the
-# 250 mbar events of the full reprocessing are not usable for an own map). Setups without a map: no correction.
+# (2-fold cross-validation, WarsawTPC_Claude/code/gain_x_map_setups.py, Dec 2026). Setups without a map: no correction.
 GAIN_MAP_FILES = {
     ("HIgS_April_2022", 130): "gainMap_HIgS2022_Apr130_xDET.dat",
     ("HIgS_April_2022", 190): "gainMap_HIgS2022_Apr190_xDET.dat",
